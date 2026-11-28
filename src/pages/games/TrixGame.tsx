@@ -6,7 +6,8 @@ import { ManualFinishMatch } from '../../components/ManualFinishMatch';
 import { useSeriesFlow } from '../../hooks/useSeriesFlow';
 import { SeriesBanner, SeriesResult } from '../../components/SeriesBanner';
 import { useMatches, computeTotals } from '../../store/matches';
-import { TRIX_CONTRACTS, calcTrixRound, type TrixContract, totalTrixRounds } from '../../logic/trix';
+import { TRIX_CONTRACTS, calcTrixRound, type TrixContract, totalTrixRounds, KING_OF_HEARTS, QUEENS, honorDeltas, type HonorPick } from '../../logic/trix';
+import { HonorCards } from '../../components/HonorCards';
 import { Plus, Undo2, Flag, Crown, Trophy } from 'lucide-react';
 import { copy, gameText } from '../../i18n';
 import { useSettings } from '../../store/settings';
@@ -32,6 +33,7 @@ export default function TrixGame({ variant = 'solo' }: { variant?: 'solo' | 'par
   const [taker, setTaker] = useState<number>(0);
   const [trixOrder, setTrixOrder] = useState<number[]>([]);
   const [crown, setCrown] = useState(false);
+  const [honors, setHonors] = useState<Record<string, HonorPick>>({});
   const [showRoundForm, setShowRoundForm] = useState(false);
   const [error, setError] = useState('');
   const [showShareCard, setShowShareCard] = useState(false);
@@ -89,6 +91,20 @@ export default function TrixGame({ variant = 'solo' }: { variant?: 'solo' | 'par
   const submit = () => {
     if (isPlayed) {
       setError(en ? 'This contract was already played for this player' : 'هذا العقد لُعب مسبقاً لهذا اللاعب');
+      return;
+    }
+    if (contract === 'kingHearts' || contract === 'queens') {
+      const cards = contract === 'kingHearts' ? [KING_OF_HEARTS] : QUEENS;
+      const d = honorDeltas(cards, honors, variant === 'partners');
+      if (typeof d === 'string') return setError(d);
+      const doubledCount = cards.filter((c) => honors[c.id]?.doubled).length;
+      setError('');
+      addRound(match.id, {
+        deltas: d,
+        meta: { contract, declarer, honors, contractLabel: def.label + (doubledCount ? ` · دبل ${doubledCount > 1 ? doubledCount : ''}`.trimEnd() : '') },
+      });
+      setHonors({});
+      setShowRoundForm(false);
       return;
     }
     const r = calcTrixRound({
@@ -186,7 +202,7 @@ export default function TrixGame({ variant = 'solo' }: { variant?: 'solo' | 'par
       </div>
 
       {remaining > 0 && !showRoundForm && (
-        <button className="btn-primary mt-4 w-full py-4 text-lg" onClick={() => { setCounts(['', '', '', '']); setTaker(0); setTrixOrder([]); setCrown(false); setError(''); setShowRoundForm(true); }}>
+        <button className="btn-primary mt-4 w-full py-4 text-lg" onClick={() => { setCounts(['', '', '', '']); setTaker(0); setTrixOrder([]); setCrown(false); setHonors({}); setError(''); setShowRoundForm(true); }}>
           <Plus className="h-4 w-4" /> {en ? 'New round' : 'جولة جديدة'}
         </button>
       )}
@@ -267,7 +283,11 @@ export default function TrixGame({ variant = 'solo' }: { variant?: 'solo' | 'par
             </div>
 
             {/* Negative Count Input */}
-            {def.type === 'negative-count' && (
+            {(contract === 'kingHearts' || contract === 'queens') && (
+              <HonorCards en={en} players={match.players} cards={contract === 'kingHearts' ? [KING_OF_HEARTS] : QUEENS} picks={honors} onChange={setHonors} partners={variant === 'partners'} />
+            )}
+
+            {def.type === 'negative-count' && contract !== 'queens' && (
               <div className="space-y-2.5">
                 <label className="flex items-center gap-1.5 text-[11px] font-black tracking-widest text-slate-400 dark:text-slate-500 uppercase">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3 text-rose-400">
@@ -299,45 +319,6 @@ export default function TrixGame({ variant = 'solo' }: { variant?: 'solo' | 'par
                           tone="red"
                         />
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* King Taker */}
-            {def.type === 'negative-taker' && (
-              <div className="space-y-2.5">
-                <label className="flex items-center gap-1.5 text-[11px] font-black tracking-widest text-slate-400 dark:text-slate-500 uppercase">
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3 text-rose-500">
-                    <path fillRule="evenodd" d="M10 2c-2.236 0-4.43.18-6.57.524C1.993 2.755 1 4.014 1 5.426v5.148c0 1.413.993 2.67 2.43 2.902.848.137 1.705.248 2.57.331v3.443a.75.75 0 0 0 1.28.53l3.58-3.579a.78.78 0 0 1 .527-.224 41.202 41.202 0 0 0 5.183-.5c1.437-.232 2.43-1.49 2.43-2.903V5.426c0-1.413-.993-2.67-2.43-2.902A41.289 41.289 0 0 0 10 2Z" clipRule="evenodd" />
-                  </svg>
-                  {en ? 'Who took the king?' : 'من أخذ الملك؟'}
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {match.players.map((p, i) => {
-                    const isSelected = taker === i;
-                    return (
-                      <button
-                        key={i}
-                        type="button"
-                        className={
-                          'relative flex items-center justify-center rounded-[1.25rem] border-2 px-3 py-3 text-sm font-black transition-all duration-300 active:scale-[0.96] ' +
-                          (isSelected
-                            ? 'border-rose-500/70 bg-gradient-to-br from-rose-500/12 to-pink-500/6 text-rose-700 dark:text-rose-300 shadow-[0_3px_16px_rgba(244,63,94,0.16)]'
-                            : 'border-slate-200/60 bg-slate-50/50 text-slate-500 hover:border-slate-300 hover:bg-slate-100/70 dark:border-white/[0.04] dark:bg-white/[0.02] dark:text-slate-400')
-                        }
-                        onClick={() => setTaker(i)}
-                      >
-                        {isSelected && (
-                          <div className="absolute top-1.5 right-1.5 h-4 w-4 rounded-full bg-rose-500 text-white flex items-center justify-center">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-2.5 h-2.5">
-                              <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z" clipRule="evenodd" />
-                            </svg>
-                          </div>
-                        )}
-                        {p}
-                      </button>
                     );
                   })}
                 </div>
@@ -385,8 +366,8 @@ export default function TrixGame({ variant = 'solo' }: { variant?: 'solo' | 'par
               </div>
             )}
 
-            {/* Crown Toggle */}
-            <button
+            {/* Crown Toggle (king and queens use per-card doubling instead) */}
+            {contract !== 'kingHearts' && contract !== 'queens' && <button
               type="button"
               className={`w-full flex items-center justify-between rounded-2xl border-2 px-4 py-3 transition-all duration-300 active:scale-[0.98] ${
                 crown
@@ -404,7 +385,7 @@ export default function TrixGame({ variant = 'solo' }: { variant?: 'solo' | 'par
               <div className={`h-6 w-11 rounded-full transition-all duration-300 relative ${crown ? 'bg-amber-500' : 'bg-slate-200 dark:bg-white/10'}`}>
                 <div className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all duration-300 ${crown ? 'left-[calc(100%-1.375rem)]' : 'left-0.5'}`} />
               </div>
-            </button>
+            </button>}
 
             {error && (
               <div className="rounded-2xl bg-red-500/10 border border-red-500/20 p-3.5 text-xs font-black text-red-600 dark:text-red-400 text-center">

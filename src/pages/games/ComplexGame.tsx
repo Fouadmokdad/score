@@ -9,7 +9,8 @@ import { ChipRow } from '../../components/ChipRow';
 import { ShareButton } from '../../components/ShareButton';
 import { GameScoreHeader } from '../../components/GameScoreHeader';
 import { gameText } from '../../i18n';
-import { calcTrixRound } from '../../logic/trix';
+import { calcTrixRound, KING_OF_HEARTS, QUEENS, honorDeltas, type HonorPick } from '../../logic/trix';
+import { HonorCards } from '../../components/HonorCards';
 import { useSeriesFlow } from '../../hooks/useSeriesFlow';
 import { SeriesBanner, SeriesResult } from '../../components/SeriesBanner';
 import { computeTotals, useMatches } from '../../store/matches';
@@ -32,12 +33,10 @@ export default function ComplexGame({ variant = 'solo' }: { variant?: 'solo' | '
   const [showRoundForm, setShowRoundForm] = useState(false);
   const [contract, setContract] = useState<ComplexContract>('complex');
   const [declarer, setDeclarer] = useState(0);
-  const [kingTaker, setKingTaker] = useState(0);
-  const [queens, setQueens] = useState<string[]>(['', '', '', '']);
   const [diamonds, setDiamonds] = useState<string[]>(['', '', '', '']);
   const [tricks, setTricks] = useState<string[]>(['', '', '', '']);
   const [trixOrder, setTrixOrder] = useState<number[]>([]);
-  const [doubleCards, setDoubleCards] = useState(false);
+  const [honors, setHonors] = useState<Record<string, HonorPick>>({});
   const [error, setError] = useState('');
   const [showShareCard, setShowShareCard] = useState(false);
 
@@ -96,35 +95,32 @@ export default function ComplexGame({ variant = 'solo' }: { variant?: 'solo' | '
       return;
     }
 
-    const parsedQueens = queens.map((value) => Number(value) || 0);
     const parsedDiamonds = diamonds.map((value) => Number(value) || 0);
     const parsedTricks = tricks.map((value) => Number(value) || 0);
-    const queenTotal = parsedQueens.reduce((sum, value) => sum + value, 0);
     const diamondTotal = parsedDiamonds.reduce((sum, value) => sum + value, 0);
     const trickTotal = parsedTricks.reduce((sum, value) => sum + value, 0);
 
-    if (queenTotal !== 4) return setError(en ? `Queens total must be 4. Current total is ${queenTotal}.` : `مجموع البنات يجب أن يكون 4 (الحالي ${queenTotal})`);
+    const honorCards = [KING_OF_HEARTS, ...QUEENS];
+    const honor = honorDeltas(honorCards, honors, variant === 'partners');
+    if (typeof honor === 'string') return setError(honor);
     if (diamondTotal !== 13) return setError(en ? `Diamonds total must be 13. Current total is ${diamondTotal}.` : `مجموع الديناري يجب أن يكون 13 (الحالي ${diamondTotal})`);
     if (trickTotal !== 13) return setError(en ? `Tricks total must be 13. Current total is ${trickTotal}.` : `مجموع اللطوش يجب أن يكون 13 (الحالي ${trickTotal})`);
 
-    const mul = doubleCards ? 2 : 1;
-    const deltas = [0, 0, 0, 0];
-    deltas[kingTaker] -= 75 * mul;
+    const deltas = [...honor];
     for (let i = 0; i < 4; i++) {
-      deltas[i] -= parsedQueens[i] * 25 * mul;
       deltas[i] -= parsedDiamonds[i] * 10;
       deltas[i] -= parsedTricks[i] * 15;
     }
+    const doubledCount = honorCards.filter((c) => honors[c.id]?.doubled).length;
 
     setError('');
     addRound(match.id, {
       deltas,
-      meta: { contract, declarer, contractLabel: doubleCards ? 'كومبلكس ×2' : 'كومبلكس' },
+      meta: { contract, declarer, honors, contractLabel: doubledCount ? `كومبلكس · دبل ${doubledCount}` : 'كومبلكس' },
     });
-    setQueens(['', '', '', '']);
+    setHonors({});
     setDiamonds(['', '', '', '']);
     setTricks(['', '', '', '']);
-    setDoubleCards(false);
     setShowRoundForm(false);
   };
 
@@ -157,7 +153,7 @@ export default function ComplexGame({ variant = 'solo' }: { variant?: 'solo' | '
       {remaining > 0 && <ManualFinishMatch match={match} winnerIndex={variant === 'partners' ? (teamTotals[0] >= teamTotals[1] ? 0 : 1) : undefined} onFinish={sv.series ? sv.finishGame : undefined} />}
 
       {remaining > 0 && !showRoundForm && (
-        <button className="btn-primary mt-4 w-full py-4 text-lg" onClick={() => { setQueens(['', '', '', '']); setDiamonds(['', '', '', '']); setTricks(['', '', '', '']); setTrixOrder([]); setKingTaker(0); setDoubleCards(false); setError(''); setShowRoundForm(true); }}>
+        <button className="btn-primary mt-4 w-full py-4 text-lg" onClick={() => { setHonors({}); setDiamonds(['', '', '', '']); setTricks(['', '', '', '']); setTrixOrder([]); setError(''); setShowRoundForm(true); }}>
           <Plus className="h-4 w-4" /> {en ? 'New round' : 'جولة جديدة'}
         </button>
       )}
@@ -248,16 +244,13 @@ export default function ComplexGame({ variant = 'solo' }: { variant?: 'solo' | '
               <ComplexCountsForm
                 en={en}
                 players={match.players}
-                kingTaker={kingTaker}
-                setKingTaker={setKingTaker}
-                queens={queens}
-                setQueens={setQueens}
+                honors={honors}
+                setHonors={setHonors}
+                partners={variant === 'partners'}
                 diamonds={diamonds}
                 setDiamonds={setDiamonds}
                 tricks={tricks}
                 setTricks={setTricks}
-                doubleCards={doubleCards}
-                setDoubleCards={setDoubleCards}
               />
             ) : (
               <div className="space-y-2.5">
@@ -353,29 +346,23 @@ export default function ComplexGame({ variant = 'solo' }: { variant?: 'solo' | '
 function ComplexCountsForm({
   en,
   players,
-  kingTaker,
-  setKingTaker,
-  queens,
-  setQueens,
+  honors,
+  setHonors,
+  partners,
   diamonds,
   setDiamonds,
   tricks,
   setTricks,
-  doubleCards,
-  setDoubleCards,
 }: {
   en: boolean;
   players: string[];
-  kingTaker: number;
-  setKingTaker: (value: number) => void;
-  queens: string[];
-  setQueens: (value: string[]) => void;
+  honors: Record<string, HonorPick>;
+  setHonors: (value: Record<string, HonorPick>) => void;
+  partners: boolean;
   diamonds: string[];
   setDiamonds: (value: string[]) => void;
   tricks: string[];
   setTricks: (value: string[]) => void;
-  doubleCards: boolean;
-  setDoubleCards: (value: boolean) => void;
 }) {
   const update = (values: string[], setter: (value: string[]) => void, idx: number, value: string) => {
     const next = [...values];
@@ -384,49 +371,14 @@ function ComplexCountsForm({
   };
 
   const groups = [
-    { label: en ? 'Queens (\u2666\uFE0F)' : '\u0627\u0644\u0628\u0646\u0627\u062a', total: 4, values: queens, setter: setQueens, color: 'text-rose-500', iconColor: 'bg-rose-500/10' },
     { label: en ? 'Diamonds' : '\u0627\u0644\u062f\u064a\u0646\u0627\u0631\u064a', total: 13, values: diamonds, setter: setDiamonds, color: 'text-blue-500', iconColor: 'bg-blue-500/10' },
     { label: en ? 'Tricks' : '\u0627\u0644\u0644\u0637\u0648\u0634', total: 13, values: tricks, setter: setTricks, color: 'text-purple-500', iconColor: 'bg-purple-500/10' },
   ];
 
   return (
     <div className="space-y-4">
-      {/* King Taker */}
-      <div className="space-y-2.5">
-        <label className="flex items-center gap-1.5 text-[11px] font-black tracking-widest text-slate-400 dark:text-slate-500 uppercase">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3 text-rose-500">
-            <path fillRule="evenodd" d="M10 2c-2.236 0-4.43.18-6.57.524C1.993 2.755 1 4.014 1 5.426v5.148c0 1.413.993 2.67 2.43 2.902.848.137 1.705.248 2.57.331v3.443a.75.75 0 0 0 1.28.53l3.58-3.579a.78.78 0 0 1 .527-.224 41.202 41.202 0 0 0 5.183-.5c1.437-.232 2.43-1.49 2.43-2.903V5.426c0-1.413-.993-2.67-2.43-2.902A41.289 41.289 0 0 0 10 2Z" clipRule="evenodd" />
-          </svg>
-          {en ? 'Who Took King of Hearts?' : '\u0645\u0646 \u0623\u062e\u0630 \u0645\u0644\u0643 \u0627\u0644\u0643\u0628\u0629\u061f'}
-        </label>
-        <div className="grid grid-cols-2 gap-2">
-          {players.map((p, i) => {
-            const isSelected = kingTaker === i;
-            return (
-              <button
-                key={p}
-                type="button"
-                className={
-                  'relative flex items-center justify-center rounded-[1.25rem] border-2 px-3 py-3 text-sm font-black transition-all duration-300 active:scale-[0.96] ' +
-                  (isSelected
-                    ? 'border-rose-500/70 bg-gradient-to-br from-rose-500/12 to-pink-500/6 text-rose-700 dark:text-rose-300 shadow-[0_3px_16px_rgba(244,63,94,0.16)]'
-                    : 'border-slate-200/60 bg-slate-50/50 text-slate-500 hover:border-slate-300 hover:bg-slate-100/70 dark:border-white/[0.04] dark:bg-white/[0.02] dark:text-slate-400')
-                }
-                onClick={() => setKingTaker(i)}
-              >
-                {isSelected && (
-                  <div className="absolute top-1.5 right-1.5 h-4 w-4 rounded-full bg-rose-500 text-white flex items-center justify-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-2.5 h-2.5">
-                      <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z" clipRule="evenodd" />
-                    </svg>
-                  </div>
-                )}
-                {p}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {/* King of hearts and queens, each normal or doubled */}
+      <HonorCards en={en} players={players} cards={[KING_OF_HEARTS, ...QUEENS]} picks={honors} onChange={setHonors} partners={partners} />
 
       {/* Score Inputs: Queens / Diamonds / Tricks */}
       {groups.map((group) => {
@@ -471,30 +423,6 @@ function ComplexCountsForm({
         );
       })}
 
-      {/* Double Cards Toggle */}
-      <button
-        type="button"
-        className={`w-full flex items-center justify-between rounded-2xl border-2 px-4 py-3 transition-all duration-300 active:scale-[0.98] ${
-          doubleCards
-            ? 'border-amber-500/60 bg-gradient-to-br from-amber-500/12 to-orange-500/6 shadow-[0_2px_12px_rgba(245,158,11,0.18)]'
-            : 'border-slate-200/60 bg-slate-50/50 dark:border-white/[0.04] dark:bg-white/[0.02]'
-        }`}
-        onClick={() => setDoubleCards(!doubleCards)}
-      >
-        <div className="flex items-center gap-2">
-          <Crown className={`h-4 w-4 ${doubleCards ? 'text-amber-500' : 'text-slate-400'}`} />
-          <span className={`text-sm font-black ${doubleCards ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400'}`}>
-            {en ? 'Double King/Queens ×2' : '\u062a\u062f\u0628\u064a\u0644 \u0627\u0644\u0645\u0644\u0643/\u0627\u0644\u0628\u0646\u0627\u062a \u00d72'}
-          </span>
-        </div>
-        <div className={`h-6 w-11 rounded-full transition-all duration-300 relative ${
-          doubleCards ? 'bg-amber-500' : 'bg-slate-200 dark:bg-white/10'
-        }`}>
-          <div className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all duration-300 ${
-            doubleCards ? 'left-[calc(100%-1.375rem)]' : 'left-0.5'
-          }`} />
-        </div>
-      </button>
     </div>
   );
 }

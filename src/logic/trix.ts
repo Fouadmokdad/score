@@ -80,3 +80,54 @@ export function calcTrixRound(input: TrixRoundInput): TrixCalcOk | TrixCalcErr {
 export function totalTrixRounds() {
   return TRIX_CONTRACTS.length * 4;
 }
+
+/* ---------- King of hearts / queens with doubling ---------- */
+
+export interface HonorCard {
+  id: string;
+  rank: 'K' | 'Q';
+  suit: '♥' | '♠' | '♦' | '♣';
+  /** Points lost by whoever takes it (75 for the king, 25 for a queen) */
+  points: number;
+}
+
+export const KING_OF_HEARTS: HonorCard = { id: 'KH', rank: 'K', suit: '♥', points: 75 };
+export const QUEENS: HonorCard[] = [
+  { id: 'QS', rank: 'Q', suit: '♠', points: 25 },
+  { id: 'QH', rank: 'Q', suit: '♥', points: 25 },
+  { id: 'QD', rank: 'Q', suit: '♦', points: 25 },
+  { id: 'QC', rank: 'Q', suit: '♣', points: 25 },
+];
+
+export interface HonorPick {
+  /** Player who took the card */
+  taker: number | null;
+  /** Doubled (revealed) by its holder */
+  doubled: boolean;
+  /** Player who doubled it */
+  doubler: number | null;
+}
+
+export const emptyHonorPick = (): HonorPick => ({ taker: null, doubled: false, doubler: null });
+
+/**
+ * Doubling rule: whoever takes a doubled card loses twice its points, and the player who doubled it
+ * earns the card's points — unless they took it themselves (or, in partners, their partner did).
+ */
+export function honorDeltas(cards: HonorCard[], picks: Record<string, HonorPick>, partners: boolean): number[] | string {
+  const deltas = [0, 0, 0, 0];
+  const sameTeam = (a: number, b: number) => (partners ? a % 2 === b % 2 : a === b);
+  for (const c of cards) {
+    const p = picks[c.id] ?? emptyHonorPick();
+    const name = c.rank === 'K' ? 'الملك' : `بنت ${c.suit}`;
+    if (p.taker === null) return `حدد مين أكل ${name}`;
+    if (!p.doubled) {
+      deltas[p.taker] -= c.points;
+      continue;
+    }
+    if (p.doubler === null) return `حدد مين دبّل ${name}`;
+    deltas[p.taker] -= c.points * 2;
+    if (!sameTeam(p.doubler, p.taker)) deltas[p.doubler] += c.points;
+  }
+  return deltas;
+}

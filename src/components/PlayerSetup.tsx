@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Plus, X, UserPlus, Pencil } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Plus, Pencil } from 'lucide-react';
 import { copy } from '../i18n';
 import { useSavedPlayers, AVATARS } from '../store/players';
 import { useSettings } from '../store/settings';
@@ -40,6 +41,22 @@ export function PlayerSetup({ count, initial, labels, onSubmit, submitLabel, ext
     next[i] = v;
     setNames(next);
     setPickerSlot(null);
+  };
+
+  /** Tap a saved player: fill the selected seat if empty, else the next empty seat. Tap again to take them out. */
+  const quickPick = (name: string) => {
+    const lower = name.trim().toLowerCase();
+    const seat = names.findIndex((n) => n?.trim().toLowerCase() === lower);
+    if (seat !== -1) {
+      setAt(seat, '');
+      setActiveSlot(seat);
+      return;
+    }
+    const target = !names[activeSlot]?.trim() ? activeSlot : names.findIndex((n) => !n?.trim());
+    if (target === -1) return;
+    setAt(target, name);
+    const nextEmpty = names.findIndex((n, i) => i !== target && !n?.trim());
+    if (nextEmpty !== -1) setActiveSlot(nextEmpty);
   };
 
   const fallbackName = (i: number) => `${t.player} ${i + 1}`;
@@ -204,7 +221,7 @@ export function PlayerSetup({ count, initial, labels, onSubmit, submitLabel, ext
   };
 
   return (
-    <div className="grid gap-3 sm:gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+    <div className="grid gap-3 sm:gap-4">
       <div className="card space-y-5">
         <div>
           <h2 className="text-center text-2xl font-extrabold sm:text-start sm:text-xl">{t.players}</h2>
@@ -212,6 +229,46 @@ export function PlayerSetup({ count, initial, labels, onSubmit, submitLabel, ext
         </div>
 
         {renderPlayers()}
+
+        {/* Quick pick: tap a face to drop that player into the next empty seat */}
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <span className="text-xs font-extrabold text-slate-500 dark:text-slate-400">{en ? 'Quick pick' : 'اختيار سريع'}</span>
+            <Link to="/players" className="text-[11px] font-bold" style={{ color: 'var(--accent-swatch)' }}>
+              {en ? 'Manage players' : 'إدارة اللاعبين'}
+            </Link>
+          </div>
+          {players.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-black/[0.08] p-3 text-center text-xs text-slate-400 dark:border-white/[0.08]">
+              {en ? 'Type names above — they get saved for next time.' : 'اكتب الأسامي فوق، بينحفظوا للمرة الجاية.'}
+            </div>
+          ) : (
+            <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 scrollbar-none">
+              {players.map((player) => {
+                const seat = names.findIndex((n) => n?.trim().toLowerCase() === player.name.trim().toLowerCase());
+                const taken = seat !== -1;
+                return (
+                  <button
+                    key={player.name}
+                    type="button"
+                    onClick={() => quickPick(player.name)}
+                    className={'flex w-16 shrink-0 flex-col items-center gap-1 rounded-2xl py-1.5 transition active:scale-95 ' + (taken ? 'opacity-35' : '')}
+                  >
+                    <span className="relative">
+                      <PlayerAvatar name={player.name} size="md" />
+                      {taken && (
+                        <span className="absolute -bottom-0.5 -end-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-slate-900 text-[9px] font-black text-white">
+                          {seat + 1}
+                        </span>
+                      )}
+                    </span>
+                    <span className="w-full truncate text-center text-[10px] font-bold text-slate-600 dark:text-slate-300">{player.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
 
         {extra}
         <button
@@ -225,67 +282,6 @@ export function PlayerSetup({ count, initial, labels, onSubmit, submitLabel, ext
           {submitLabel ?? t.startMatch}
         </button>
       </div>
-
-      <aside className="card space-y-4 self-start">
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-extrabold">{t.savedPlayers}</h2>
-            <span className="chip">{t.slot} {activeSlot + 1}</span>
-          </div>
-          <div className="mt-3 flex gap-2">
-            <input
-              className="input"
-              value={newPlayer}
-              onChange={(e) => setNewPlayer(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') saveNewPlayer();
-              }}
-              placeholder={t.addPlayerPlaceholder}
-            />
-            <button className="btn-secondary shrink-0 px-3" onClick={saveNewPlayer} aria-label={t.addPlayer}>
-              <UserPlus className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-        {players.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-black/[0.06] dark:border-white/[0.08] p-5 text-center text-xs text-slate-400 dark:text-slate-500 font-medium bg-transparent dark:bg-transparent">
-            {t.noSavedPlayers}
-          </div>
-        ) : (
-          <div className="flex max-h-56 flex-wrap gap-2 overflow-y-auto pe-1 sm:max-h-none">
-            {(() => {
-              // Filter out players already selected in other slots
-              const takenNames = new Set(
-                names
-                  .filter((_, i) => i !== activeSlot)
-                  .map((n) => n?.trim().toLowerCase() || '')
-                  .filter(Boolean)
-              );
-              return players
-                .filter((p) => !takenNames.has(p.name.trim().toLowerCase()))
-                .map((player) => (
-                  <button
-                    key={player.name}
-                    className="group inline-flex max-w-full items-center gap-2 rounded-full border border-black/[0.05] bg-white/90 dark:border-white/[0.05] dark:bg-white/[0.01] px-3.5 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-300 transition-all duration-200 hover:border-[rgba(var(--accent),0.4)] hover:bg-[rgba(var(--accent),0.06)] hover:text-[rgb(var(--accent))] hover:scale-[1.02] active:scale-[0.98]"
-                    onClick={() => setAt(activeSlot, player.name)}
-                  >
-                    <PlayerAvatar name={player.name} size="sm" />
-                    <span className="truncate">{player.name}</span>
-                    <span
-                      className="rounded-full p-0.5 text-slate-400 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-950"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        removePlayer(player.name);
-                      }}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </span>
-                  </button>
-                ));
-            })()}
-          </div>
-        )}
-      </aside>
 
       {/* Avatar Picker Modal */}
       {avatarPickerFor && (

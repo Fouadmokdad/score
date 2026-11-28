@@ -7,6 +7,7 @@ import History from './pages/History';
 import Stats from './pages/Stats';
 import Leaderboard from './pages/Leaderboard';
 import Trophies from './pages/Trophies';
+import Players from './pages/Players';
 import NewMatch from './pages/NewMatch';
 import LikhaGame from './pages/games/LikhaGame';
 import HandSoloGame from './pages/games/HandSoloGame';
@@ -39,6 +40,7 @@ export default function App() {
             <Route path="/stats" element={<Stats />} />
             <Route path="/leaderboard" element={<Leaderboard />} />
             <Route path="/trophies" element={<Trophies />} />
+            <Route path="/players" element={<Players />} />
             <Route path="/new/:kind" element={<NewMatch />} />
             <Route path="/match/:id/likha" element={<LikhaGame />} />
             <Route path="/match/:id/hand-solo" element={<HandSoloGame />} />

@@ -16,6 +16,9 @@ import {
   VolumeX,
   RefreshCw,
   Sparkles,
+  Users,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -167,10 +170,23 @@ export function Layout({ children, title, back, headerAction }: LayoutProps) {
                     </div>
                   </div>
 
+                  {/* Players page */}
+                  <Link
+                    to="/players"
+                    onClick={closeMenu}
+                    className="mt-3 flex w-full items-center justify-between rounded-2xl px-2 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-black/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.05]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Users className="h-4 w-4" style={{ color: 'var(--accent-swatch)' }} />
+                      {en ? 'Players' : 'اللاعبين'}
+                    </span>
+                    {language === 'ar' ? <ChevronLeft className="h-4 w-4 text-slate-400" /> : <ChevronRight className="h-4 w-4 text-slate-400" />}
+                  </Link>
+
                   {/* Glass look */}
                   <button
                     onClick={toggleGlass}
-                    className="mt-3 flex w-full items-center justify-between rounded-2xl px-2 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-black/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.05]"
+                    className="flex w-full items-center justify-between rounded-2xl px-2 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-black/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.05]"
                   >
                     <span className="flex items-center gap-2">
                       <Sparkles className="h-4 w-4" style={{ color: 'var(--accent-swatch)' }} />

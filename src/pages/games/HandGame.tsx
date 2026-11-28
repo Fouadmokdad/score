@@ -286,7 +286,7 @@ export default function HandGame({ variant }: Props) {
       {!status.over && <ManualFinishMatch match={match} lowerIsBetter winnerIndex={status.winner} onFinish={sv.series ? sv.finishGame : undefined} />}
 
       {!status.over && !showRoundForm && (
-        <button className="btn-primary mt-4 w-full py-4 text-lg" onClick={() => setShowRoundForm(true)}>
+        <button className="btn-primary mt-4 w-full py-4 text-lg" onClick={() => { setKind('normal'); setLoserCards((c) => c.map(() => '')); setError(''); setShowRoundForm(true); }}>
           <Plus className="h-4 w-4" /> {en ? 'New round' : 'جولة جديدة'}
         </button>
       )}

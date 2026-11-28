@@ -186,7 +186,7 @@ export default function TrixGame({ variant = 'solo' }: { variant?: 'solo' | 'par
       </div>
 
       {remaining > 0 && !showRoundForm && (
-        <button className="btn-primary mt-4 w-full py-4 text-lg" onClick={() => setShowRoundForm(true)}>
+        <button className="btn-primary mt-4 w-full py-4 text-lg" onClick={() => { setCounts(['', '', '', '']); setTaker(0); setTrixOrder([]); setCrown(false); setError(''); setShowRoundForm(true); }}>
           <Plus className="h-4 w-4" /> {en ? 'New round' : 'جولة جديدة'}
         </button>
       )}

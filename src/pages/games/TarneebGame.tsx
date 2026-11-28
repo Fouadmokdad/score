@@ -41,8 +41,8 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
   const [error, setError] = useState('');
   const [showShareCard, setShowShareCard] = useState(false);
 
-  const [bidderTeam, setBidderTeam] = useState(0);
-  const [bidTricks, setBidTricks] = useState(7);
+  const [bidderTeam, setBidderTeam] = useState(-1);
+  const [bidTricks, setBidTricks] = useState(0);
   const [wonTricks, setWonTricks] = useState('');
 
   const [bids, setBids] = useState<string[]>(['2', '2', '2', '2']);
@@ -62,7 +62,21 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
   const matchOver = winnerIndex !== -1;
   const sv = sf.view(match, match.players, matchOver ? winnerIndex : undefined);
 
+  // Every new round starts empty.
+  const openRoundForm = () => {
+    setBidderTeam(-1);
+    setBidTricks(0);
+    setWonTricks('');
+    setBids(['', '', '', '']);
+    setTricks(['', '', '', '']);
+    setError('');
+    setShowRoundForm(true);
+  };
+
   const submitRegular = () => {
+    if (bidderTeam < 0) return setError(en ? 'Pick the bidding team' : 'اختار الفريق صاحب الطلب');
+    if (bidTricks < 7) return setError(en ? 'Pick the bid' : 'اختار الطلب');
+    if (wonTricks === '') return setError(en ? 'Pick the tricks won' : 'اختار عدد اللمات');
     const r = calcTarneebRound({
       bidderTeam,
       bidTricks,
@@ -114,7 +128,7 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
       {!matchOver && <ManualFinishMatch match={match} onFinish={sv.series ? sv.finishGame : undefined} />}
 
       {!matchOver && !showRoundForm && (
-        <button className="btn-primary mt-4 w-full py-4 text-lg" onClick={() => setShowRoundForm(true)}>
+        <button className="btn-primary mt-4 w-full py-4 text-lg" onClick={openRoundForm}>
           <Plus className="h-4 w-4" /> {en ? 'New round' : 'جولة جديدة'}
         </button>
       )}
@@ -223,7 +237,7 @@ function RegularRoundForm({
   setWonTricks: (value: string) => void;
 }) {
   const won = wonTricks === '' ? null : Number(wonTricks);
-  const preview = won === null ? null : calcTarneebRound({ bidderTeam, bidTricks, wonTricks: won });
+  const preview = won === null || bidderTeam < 0 || bidTricks < 7 ? null : calcTarneebRound({ bidderTeam, bidTricks, wonTricks: won });
   const made = won !== null && won >= bidTricks;
   const bidderWord = en ? 'Bidding team' : 'الفريق صاحب الطلب';
 
@@ -265,7 +279,7 @@ function RegularRoundForm({
       <div className="rounded-2xl border border-slate-200/70 bg-white p-3 shadow-sm dark:border-white/[0.06] dark:bg-white/[0.03]">
         <div className="mb-2 flex items-center justify-between">
           <span className="text-xs font-black text-slate-500 dark:text-slate-400">{en ? 'Bid' : 'الطلب'}</span>
-          <span dir="ltr" className="rounded-full bg-amber-500/10 px-2.5 py-0.5 text-sm font-black text-amber-600 dark:text-amber-400">{bidTricks}</span>
+          <span dir="ltr" className="rounded-full bg-amber-500/10 px-2.5 py-0.5 text-sm font-black text-amber-600 dark:text-amber-400">{bidTricks || '–'}</span>
         </div>
         <ChipRow values={[7, 8, 9, 10, 11, 12, 13]} value={bidTricks} onPick={setBidTricks} tone="amber" />
       </div>

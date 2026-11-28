@@ -157,7 +157,7 @@ export default function ComplexGame({ variant = 'solo' }: { variant?: 'solo' | '
       {remaining > 0 && <ManualFinishMatch match={match} winnerIndex={variant === 'partners' ? (teamTotals[0] >= teamTotals[1] ? 0 : 1) : undefined} onFinish={sv.series ? sv.finishGame : undefined} />}
 
       {remaining > 0 && !showRoundForm && (
-        <button className="btn-primary mt-4 w-full py-4 text-lg" onClick={() => setShowRoundForm(true)}>
+        <button className="btn-primary mt-4 w-full py-4 text-lg" onClick={() => { setQueens(['', '', '', '']); setDiamonds(['', '', '', '']); setTricks(['', '', '', '']); setTrixOrder([]); setKingTaker(0); setDoubleCards(false); setError(''); setShowRoundForm(true); }}>
           <Plus className="h-4 w-4" /> {en ? 'New round' : 'جولة جديدة'}
         </button>
       )}

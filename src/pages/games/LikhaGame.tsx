@@ -237,7 +237,7 @@ export default function LikhaGame() {
             <div className="mx-auto max-w-5xl">
               <button
                 className="btn-primary pointer-events-auto w-full rounded-2xl py-4 text-base font-black shadow-xl shadow-black/25"
-                onClick={() => setShowRoundForm(true)}
+                onClick={() => { resetForm(); setShowRoundForm(true); }}
               >
                 <Plus className="h-5 w-5 stroke-[3]" /> {en ? 'New round' : 'جولة جديدة'}
               </button>

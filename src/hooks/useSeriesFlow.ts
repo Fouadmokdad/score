@@ -19,10 +19,13 @@ export function useSeriesFlow() {
 
     const base: number[] = labels.map(() => 0);
     if (series) {
-      for (const x of matches) {
-        if (x.id === m.id || x.config?.series?.id !== series.id || !x.finished) continue;
+      // Only games played before this one, one result per game number.
+      const seen = new Set<number>();
+      for (const x of [...matches].sort((a, b) => b.updatedAt - a.updatedAt)) {
+        const g = x.config?.series?.game ?? 0;
+        if (x.id === m.id || x.config?.series?.id !== series.id || !x.finished || g >= series.game || seen.has(g)) continue;
         const w = gameWinnerOf(x);
-        if (w !== undefined && w < base.length) base[w] += 1;
+        if (w !== undefined && w < base.length) { base[w] += 1; seen.add(g); }
       }
     }
 

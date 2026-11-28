@@ -62,9 +62,13 @@ export default function LikhaGame() {
   const maxIdx = totals.indexOf(Math.max(...totals));
   const tally: [number, number] = [0, 0];
   if (series) {
-    for (const m of matches) {
+    // Only games played before this one, one result per game number.
+    const seen = new Set<number>();
+    for (const m of [...matches].sort((a, b) => b.updatedAt - a.updatedAt)) {
       const w = m.config?.winnerTeam;
-      if (m.id !== match.id && m.finished && m.config?.series?.id === series.id && (w === 0 || w === 1)) tally[w as 0 | 1] += 1;
+      const g = m.config?.series?.game ?? 0;
+      if (m.id === match.id || !m.finished || m.config?.series?.id !== series.id || g >= series.game || seen.has(g)) continue;
+      if (w === 0 || w === 1) { tally[w as 0 | 1] += 1; seen.add(g); }
     }
     if (winnerTeam !== null) tally[winnerTeam] += 1;
   }

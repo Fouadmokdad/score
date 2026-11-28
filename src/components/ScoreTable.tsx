@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, type PanInfo } from 'framer-motion';
-import { Check, Pencil, X, Trash2, Star, Trophy, Settings } from 'lucide-react';
+import { Check, Pencil, X, Trash2, Star, Trophy } from 'lucide-react';
 import type { Match } from '../types';
 import type { Round } from '../types';
 import { computeTotals, useMatches } from '../store/matches';
@@ -30,7 +30,10 @@ export function ScoreTable({ match, names, lowerIsBetter, editTotalRequired }: P
   const en = language === 'en';
   const totals = computeTotals(match);
   const labels = names ?? match.players;
-  const best = lowerIsBetter ? Math.min(...totals) : Math.max(...totals);
+  const lower = lowerIsBetter ?? ['likha', 'hand-solo', 'hand-partners'].includes(match.kind);
+  const best = lower ? Math.min(...totals) : Math.max(...totals);
+  const limit = match.kind === 'likha' ? Number(match.config?.target) || 101 : 0;
+  const [actionRound, setActionRound] = useState<Round | null>(null);
   const compact = true;
   const [editingRound, setEditingRound] = useState<Round | null>(null);
   const [editValues, setEditValues] = useState<string[]>([]);
@@ -109,7 +112,7 @@ export function ScoreTable({ match, names, lowerIsBetter, editTotalRequired }: P
         <table className={(compact ? 'table-fixed text-xs' : 'text-sm') + ' w-full border-collapse'}>
           <thead className="bg-gradient-to-r from-black/[0.015] to-transparent dark:from-[#1a1915] dark:to-[#1a1915]/80 border-b border-black/[0.04] dark:border-white/[0.06]">
             <tr>
-              <th className={(compact ? 'w-16 px-1' : 'w-20') + ' py-3.5 text-slate-400 font-black text-center text-[10px] uppercase tracking-widest'}>#</th>
+              <th className={(compact ? 'w-12 px-1' : 'w-20') + ' py-3.5 text-slate-400 font-black text-center text-[10px] uppercase tracking-widest'}>#</th>
               {labels.map((p, i) => {
                 const isTeam = labels.length === 2 && (match.kind.includes('partners') || p.includes(' و ') || p.includes(' & '));
                 let t1, t2;
@@ -150,9 +153,7 @@ export function ScoreTable({ match, names, lowerIsBetter, editTotalRequired }: P
                   </th>
                 );
               })}
-              <th className="w-16 px-1 py-3.5 text-slate-300 dark:text-slate-600 font-bold hide-on-share text-center">
-                <Settings className="h-3.5 w-3.5 mx-auto" />
-              </th>
+
             </tr>
           </thead>
           <tbody className="divide-y divide-black/[0.03] dark:divide-white/[0.03]">
@@ -168,7 +169,8 @@ export function ScoreTable({ match, names, lowerIsBetter, editTotalRequired }: P
                 dragConstraints={{ left: 0, right: 0 }}
                 dragElastic={0.32}
                 onDragEnd={(_, info) => handleRowSwipe(r, info)}
-                className="group hover:bg-slate-50/60 dark:hover:bg-white/[0.015] transition-colors touch-pan-y"
+                onTap={() => { playHaptic(); setActionRound(r); }}
+                className="group cursor-pointer active:bg-[rgba(var(--accent),0.06)] hover:bg-slate-50/60 dark:hover:bg-white/[0.015] transition-colors touch-pan-y"
               >
                 <td className={(compact ? 'px-1 py-3.5' : 'py-3.5') + ' table-cell text-center'}>
                   <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/[0.04] text-[10px] font-black text-slate-500 dark:bg-white/8 dark:text-slate-400">
@@ -177,21 +179,22 @@ export function ScoreTable({ match, names, lowerIsBetter, editTotalRequired }: P
                 </td>
                 {r.deltas.map((d, i) => {
                   const isHandWinner = r.meta?.handWinner === i;
-                  const isPos = d > 0;
-                  const isNeg = d < 0;
+                  // Good/bad depends on the game: in Likha and Hand fewer points is better.
+                  const good = lower ? d < 0 : d > 0;
+                  const bad = lower ? d > 0 : d < 0;
                   return (
                     <td key={i} className={(compact ? 'px-1 py-3' : 'py-3') + ' table-cell align-middle text-center'}>
                       <div className="flex flex-col items-center justify-center gap-0.5">
-                        <span className={`inline-flex items-center gap-0.5 rounded-lg px-1.5 py-0.5 text-xs font-black ${
+                        <span className={`inline-flex min-w-[2.25rem] items-center justify-center gap-0.5 rounded-lg px-1.5 py-1 text-xs font-black tabular-nums ${
                           isHandWinner
                             ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                            : isPos
+                            : good
                               ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                              : isNeg
+                              : bad
                                 ? 'bg-red-500/10 text-red-600 dark:text-red-400'
-                                : 'text-slate-500 dark:text-slate-400'
+                                : 'text-slate-300 dark:text-slate-600'
                         }`}>
-                          <span dir="ltr">{d > 0 ? `+${d}` : d}</span>
+                          <span dir="ltr">{d === 0 ? '–' : d > 0 ? `+${d}` : d}</span>
                           {isHandWinner && (
                             <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
                           )}
@@ -205,29 +208,12 @@ export function ScoreTable({ match, names, lowerIsBetter, editTotalRequired }: P
                     </td>
                   );
                 })}
-                <td className="table-cell px-1 py-3 hide-on-share align-middle">
-                  <div className="flex items-center justify-center gap-1">
-                    <button
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-xl border border-black/[0.05] bg-white/80 text-slate-400 shadow-sm transition-all hover:border-[rgba(var(--accent),0.3)] hover:bg-[rgba(var(--accent),0.08)] hover:text-[rgb(var(--accent))] dark:border-white/[0.04] dark:bg-white/[0.02] dark:hover:bg-[rgba(var(--accent),0.12)] dark:hover:text-[rgb(var(--accent-dark))]"
-                      onClick={() => startEdit(r)}
-                      aria-label={en ? 'Edit round' : 'تعديل الجولة'}
-                    >
-                      <Pencil className="h-3 w-3" />
-                    </button>
-                    <button
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-xl border border-black/[0.05] bg-white/80 text-slate-400 shadow-sm transition-all hover:border-red-300 hover:bg-red-50 hover:text-red-600 dark:border-white/[0.04] dark:bg-white/[0.02] dark:hover:bg-red-500/10 dark:hover:text-red-400"
-                      onClick={() => void deleteRound(r)}
-                      aria-label={en ? 'Delete round' : 'حذف الجولة'}
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  </div>
-                </td>
+
               </motion.tr>
             ))}
             {match.rounds.length === 0 && (
               <tr>
-                <td colSpan={labels.length + 2} className="table-cell py-14 text-center text-slate-400 dark:text-slate-500 font-medium">
+                <td colSpan={labels.length + 1} className="table-cell py-14 text-center text-slate-400 dark:text-slate-500 font-medium">
                   {t.noRounds}
                 </td>
               </tr>
@@ -246,37 +232,47 @@ export function ScoreTable({ match, names, lowerIsBetter, editTotalRequired }: P
                   if (winsDiff < 0 && i === 1) return t - Math.abs(winsDiff) * 100;
                   return t;
                 });
-                const displayBest = lowerIsBetter ? Math.min(...displayTotals) : Math.max(...displayTotals);
+                const displayBest = lower ? Math.min(...displayTotals) : Math.max(...displayTotals);
                 return (
                   <tr className="border-t-2 border-black/[0.06] dark:border-white/[0.07]">
-                    <td className={(compact ? 'px-1 py-4 text-[10px]' : 'py-4') + ' table-cell font-black text-slate-500 dark:text-slate-400 tracking-widest uppercase text-center'}>
-                      {t.total}
+                    <td className={(compact ? 'px-1 py-4 text-[10px]' : 'py-4') + ' table-cell font-black text-slate-400 dark:text-slate-500 text-center'}>
+                      <span className="text-lg leading-none" title={t.total}>Σ</span>
                     </td>
                     {displayTotals.map((dt, i) => {
                       const isBest = dt === displayBest && match.rounds.length > 0;
+                      const over = limit > 0 && dt >= limit;
+                      const near = limit > 0 && !over && dt >= limit * 0.8;
                       return (
-                        <td
-                          key={i}
-                          className={
-                            (compact ? 'px-1 py-4' : 'py-4') +
-                            ' table-cell align-middle text-center ' +
-                            (isBest ? 'bg-gradient-to-b from-[rgba(var(--accent),0.06)] to-[rgba(var(--accent),0.02)]' : '')
-                          }
-                        >
-                          <div className="flex flex-col items-center gap-0.5">
-                            <span className={`text-sm font-black ${
-                              isBest ? 'text-[rgb(var(--accent))] dark:text-[rgb(var(--accent-dark))]' : 'text-slate-700 dark:text-slate-200'
+                        <td key={i} className={(compact ? 'px-1 py-3' : 'py-3') + ' table-cell align-middle text-center'}>
+                          <div
+                            className={
+                              'mx-auto flex w-full max-w-[4.5rem] flex-col items-center gap-0.5 rounded-xl py-1.5 ' +
+                              (over
+                                ? 'bg-red-500/15 ring-1 ring-red-500/40'
+                                : isBest
+                                  ? 'bg-gradient-to-b from-amber-400/20 to-amber-500/5 ring-1 ring-amber-500/40'
+                                  : near
+                                    ? 'bg-orange-500/10'
+                                    : '')
+                            }
+                          >
+                            <span dir="ltr" className={`text-base font-black tabular-nums ${
+                              over
+                                ? 'text-red-500'
+                                : isBest
+                                  ? 'text-amber-500'
+                                  : near
+                                    ? 'text-orange-500'
+                                    : 'text-slate-700 dark:text-slate-200'
                             }`}>
                               <CountUp value={dt} />
                             </span>
-                            {isBest && (
-                              <Trophy className="h-3.5 w-3.5 text-amber-500 drop-shadow-sm" />
-                            )}
+                            {isBest && !over && <Trophy className="h-3 w-3 text-amber-500" />}
+                            {over && <span className="text-[9px] font-black text-red-500">{en ? 'LIMIT' : 'الحد'}</span>}
                           </div>
                         </td>
                       );
                     })}
-                    <td className="table-cell px-1 py-4 hide-on-share"></td>
                   </tr>
                 );
               })()}
@@ -284,6 +280,36 @@ export function ScoreTable({ match, names, lowerIsBetter, editTotalRequired }: P
           )}
         </table>
       </div>
+
+      {actionRound &&
+        createPortal(
+          <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/60 px-3 pb-4 backdrop-blur-sm" onClick={() => setActionRound(null)}>
+            <div className="w-full max-w-md rounded-[1.75rem] border border-white/[0.08] bg-white p-3 shadow-2xl dark:bg-[#1c1b18]" onClick={(e) => e.stopPropagation()}>
+              <div className="mb-2 text-center text-xs font-extrabold text-slate-500 dark:text-slate-400">
+                {en ? 'Round' : 'الجولة'} {match.rounds.findIndex((r) => r.id === actionRound.id) + 1}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  style={{ background: 'rgb(var(--accent) / 0.12)' }}
+                  className="flex items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-black text-[rgb(var(--accent))] dark:text-[rgb(var(--accent-dark))]"
+                  onClick={() => { const r = actionRound; setActionRound(null); startEdit(r); }}
+                >
+                  <Pencil className="h-4 w-4" /> {en ? 'Edit' : 'تعديل'}
+                </button>
+                <button
+                  className="flex items-center justify-center gap-2 rounded-2xl bg-red-500/10 py-3.5 text-sm font-black text-red-600 dark:text-red-400"
+                  onClick={() => { const r = actionRound; setActionRound(null); void deleteRound(r); }}
+                >
+                  <Trash2 className="h-4 w-4" /> {en ? 'Delete' : 'حذف'}
+                </button>
+              </div>
+              <button className="mt-2 w-full rounded-2xl py-3 text-sm font-bold text-slate-400" onClick={() => setActionRound(null)}>
+                {en ? 'Cancel' : 'إلغاء'}
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {editingRound &&
         createPortal(

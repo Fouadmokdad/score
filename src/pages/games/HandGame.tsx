@@ -18,6 +18,7 @@ import {
 import { Plus, Undo2, Flag, Trophy, CalendarDays } from 'lucide-react';
 import { copy, gameText } from '../../i18n';
 import { useSettings } from '../../store/settings';
+import { RoundSheet } from '../../components/RoundSheet';
 import { ShareButton } from '../../components/ShareButton';
 import { ShareMatchCardModal } from '../../components/ShareMatchCardModal';
 
@@ -287,25 +288,10 @@ export default function HandGame({ variant }: Props) {
         </button>
       )}
 
-      {!status.over && showRoundForm && (
-        <div className="relative overflow-hidden rounded-[2.25rem] border border-slate-200/60 bg-white shadow-2xl shadow-black/10 backdrop-blur-xl dark:border-white/[0.07] dark:bg-[#18171380] dark:shadow-black/40 mt-5 space-y-0 animate-in fade-in slide-in-from-bottom-4 duration-300">
-          {/* Top accent gradient bar */}
-          <div className="absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r from-[rgb(var(--accent))] to-[rgb(var(--accent-dark))] rounded-t-[2.25rem]" />
-          <div className="p-6 pt-7 space-y-5">
+      <RoundSheet open={!status.over && showRoundForm} onClose={() => { setShowRoundForm(false); setError(''); }} title={en ? 'New Round' : 'جولة جديدة'} badge={title} accent="from-[rgb(var(--accent))] to-[rgb(var(--accent-dark))]">
+        <div>
+          <div className="space-y-5 pb-1">
           
-          {/* Header Bar */}
-          <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-white/[0.06]">
-            <h3 className="text-base font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-2.5">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[rgb(var(--accent))] opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[rgb(var(--accent))]"></span>
-              </span>
-              <span>{en ? 'New Round' : 'جولة جديدة'}</span>
-            </h3>
-            <span className="text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-gradient-to-br from-slate-100 to-slate-50 dark:from-white/[0.06] dark:to-white/[0.02] text-slate-400 dark:text-slate-500 border border-slate-200/40 dark:border-white/[0.04] shadow-sm">
-              {isPartners ? (en ? 'Partners' : 'شراكة') : (en ? 'Solo' : 'فردي')}
-            </span>
-          </div>
 
           {/* Winner Selection */}
           <div className="space-y-2.5">
@@ -768,7 +754,7 @@ export default function HandGame({ variant }: Props) {
           )}
 
           {/* Action Buttons */}
-          <div className="flex flex-col gap-2 pt-1">
+          <div className="sticky -bottom-4 z-10 -mx-4 flex flex-col gap-2 border-t border-slate-200/70 bg-[#f8fafc]/95 px-4 pb-4 pt-3 backdrop-blur dark:border-white/[0.06] dark:bg-[#1b1a17]/95">
             <button
               type="button"
               className="btn-primary w-full py-4 rounded-2xl text-[15px] font-black flex items-center justify-center gap-2"
@@ -777,23 +763,10 @@ export default function HandGame({ variant }: Props) {
               <Plus className="h-5 w-5 stroke-[3]" />
               {en ? 'Save Round' : 'حفظ الجولة'}
             </button>
-            <button
-              type="button"
-              className="w-full py-3 rounded-2xl border border-slate-200/60 dark:border-white/[0.05] bg-transparent text-slate-400 dark:text-slate-500 text-sm font-bold hover:bg-slate-100/60 dark:hover:bg-white/[0.03] active:scale-[0.98] transition-all duration-200"
-              onClick={() => {
-                setShowRoundForm(false);
-                setError('');
-                setWinner(0);
-                setKind('normal');
-                setLoserCards(new Array(variant === 'partners' ? 4 : match.players.length).fill(''));
-              }}
-            >
-              {en ? 'Cancel' : 'إلغاء'}
-            </button>
           </div>
           </div>
         </div>
-      )}
+      </RoundSheet>
 
       {status.over && (
         <div className="mt-4 space-y-2">

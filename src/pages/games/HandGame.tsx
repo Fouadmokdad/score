@@ -417,294 +417,35 @@ export default function HandGame({ variant }: Props) {
               </svg>
               {en ? 'Loser Card Points' : 'نقاط ورق الخاسر'}
             </label>
-            <div className={isPartners ? "grid grid-cols-1 gap-4" : "grid grid-cols-2 gap-3"}>
-              {isPartners ? (
-                // Only show inputs for the losing team
-                [0, 1].map(teamIdx => teamIdx !== winner && (
-                  <div key={teamIdx} className="flex flex-col gap-4 rounded-[2rem] border border-slate-200/60 bg-slate-50/40 p-4 dark:border-white/[0.03] dark:bg-white/[0.01] animate-in fade-in duration-200">
-                    <div className="flex items-center justify-between px-1">
-                      <span className="text-[10px] font-black tracking-wider text-slate-400 dark:text-slate-500 uppercase">{en ? 'Losing Team' : 'الفريق الخاسر'}</span>
-                      <span className="rounded-full bg-red-500/10 px-3 py-0.5 text-[11px] font-extrabold text-red-500 dark:text-red-400 border border-red-500/10">
-                        {match.players[teamIdx]}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      {/* Player 1 of Losing Team */}
-                      <div className="flex flex-col gap-3">
-                        <div className="truncate px-1 text-center text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center justify-center gap-1.5">
-                          <PlayerAvatar name={originalNames[teamIdx]} size="sm" className="h-5 w-5 ring-1 ring-slate-200 dark:ring-white/10" />
-                          <span className="truncate max-w-[5rem]">{originalNames[teamIdx]}</span>
+            {(() => {
+              const mult = HAND_KINDS.find((k) => k.id === kind)!.multiplier;
+              const dflt = handKindDefaults[kind];
+              const setAt = (idx: number, v: string) => setLoserCards(loserCards.map((x, k) => (k === idx ? v : x)));
+              if (isPartners) {
+                return (
+                  <div className="space-y-3">
+                    {[0, 1].filter((teamIdx) => teamIdx !== winner).map((teamIdx) => (
+                      <div key={teamIdx} className="space-y-2 rounded-2xl border border-slate-200/70 bg-slate-50/50 p-2.5 dark:border-white/[0.05] dark:bg-white/[0.02]">
+                        <div className="flex items-center justify-between px-1">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">{en ? 'Losing Team' : 'الفريق الخاسر'}</span>
+                          <span className="rounded-full border border-red-500/10 bg-red-500/10 px-3 py-0.5 text-[11px] font-extrabold text-red-500 dark:text-red-400">{match.players[teamIdx]}</span>
                         </div>
-                        
-                        {/* Segmented Control */}
-                        <div className="grid grid-cols-2 gap-0.5 rounded-xl bg-slate-200/60 p-0.5 dark:bg-white/5 text-[9px] font-black">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = [...loserCards];
-                              next[teamIdx] = '';
-                              setLoserCards(next);
-                            }}
-                            className={`rounded-lg py-1 px-1 transition text-center ${loserCards[teamIdx] === '' ? 'bg-white text-slate-800 shadow-sm dark:bg-[#201f1b] dark:text-slate-100' : 'text-slate-400 dark:text-slate-500'}`}
-                          >
-                            {en ? 'Not Open' : 'لم ينزل'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = [...loserCards];
-                              if (next[teamIdx] === '') next[teamIdx] = '0';
-                              setLoserCards(next);
-                            }}
-                            className={`rounded-lg py-1 px-1 transition text-center ${loserCards[teamIdx] !== '' ? 'bg-white text-slate-800 shadow-sm dark:bg-[#201f1b] dark:text-slate-100' : 'text-slate-400 dark:text-slate-500'}`}
-                          >
-                            {en ? 'Opened' : 'نزل'}
-                          </button>
-                        </div>
-
-                        {loserCards[teamIdx] === '' ? (
-                          <div className="flex flex-col items-center justify-center h-20 rounded-2xl border border-red-500/10 bg-red-500/5 dark:bg-red-500/10 p-2 text-center select-none animate-in fade-in duration-200">
-                            <span className="text-[9px] font-black text-red-500 dark:text-red-400 leading-tight uppercase">
-                              {en ? 'Auto Penalty' : 'عقوبة تلقائية'}
-                            </span>
-                            <span className="text-base font-black text-red-600 dark:text-red-400 mt-0.5">
-                              +{handKindDefaults[kind]}
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="flex flex-col gap-1.5 animate-in fade-in duration-200">
-                            <input
-                              type="number"
-                              inputMode="numeric"
-                              min={0}
-                              className="w-full h-10 text-center text-base font-black placeholder:text-slate-300 dark:placeholder:text-slate-700 bg-white/75 dark:bg-[#1a1915]/60 border border-slate-200 dark:border-white/5 rounded-xl outline-none focus:border-red-500 focus:ring-4 focus:ring-red-500/10 dark:focus:ring-red-500/20 transition-all duration-200"
-                              placeholder="0"
-                              value={loserCards[teamIdx] ?? ''}
-                              onChange={(e) => {
-                                const next = [...loserCards];
-                                next[teamIdx] = e.target.value === '' ? '0' : String(Math.max(0, Number(e.target.value) || 0));
-                                setLoserCards(next);
-                              }}
-                            />
-                            {/* Shortcuts */}
-                            <div className="flex justify-center gap-1">
-                              {[10, 20, 50].map((inc) => (
-                                <button
-                                  key={inc}
-                                  type="button"
-                                  className="flex-1 inline-flex h-6 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-[9px] font-black text-slate-500 shadow-sm transition hover:bg-slate-50 active:scale-95 dark:border-white/[0.04] dark:bg-white/[0.02] dark:text-slate-400"
-                                  onClick={() => {
-                                    const next = [...loserCards];
-                                    const currentVal = Number(next[teamIdx]) || 0;
-                                    next[teamIdx] = String(currentVal + inc);
-                                    setLoserCards(next);
-                                  }}
-                                >
-                                  +{inc}
-                                </button>
-                              ))}
-                              <button
-                                type="button"
-                                className="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-red-200/50 bg-red-50/50 text-[9px] font-black text-red-500 shadow-sm transition hover:bg-red-50 active:scale-95 dark:border-red-500/10 dark:bg-red-500/5 dark:text-red-400"
-                                onClick={() => {
-                                  const next = [...loserCards];
-                                  next[teamIdx] = '0';
-                                  setLoserCards(next);
-                                }}
-                              >
-                                ×
-                              </button>
-                            </div>
-                          </div>
-                        )}
+                        {[teamIdx, teamIdx + 2].map((idx) => (
+                          <LoserCardField key={idx} en={en} name={originalNames[idx]} value={loserCards[idx] ?? ''} mult={mult} dflt={dflt} onChange={(v) => setAt(idx, v)} />
+                        ))}
                       </div>
-                      
-                      {/* Player 2 of Losing Team */}
-                      <div className="flex flex-col gap-3">
-                        <div className="truncate px-1 text-center text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center justify-center gap-1.5">
-                          <PlayerAvatar name={originalNames[teamIdx + 2]} size="sm" className="h-5 w-5 ring-1 ring-slate-200 dark:ring-white/10" />
-                          <span className="truncate max-w-[5rem]">{originalNames[teamIdx + 2]}</span>
-                        </div>
-
-                        {/* Segmented Control */}
-                        <div className="grid grid-cols-2 gap-0.5 rounded-xl bg-slate-200/60 p-0.5 dark:bg-white/5 text-[9px] font-black">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = [...loserCards];
-                              next[teamIdx + 2] = '';
-                              setLoserCards(next);
-                            }}
-                            className={`rounded-lg py-1 px-1 transition text-center ${loserCards[teamIdx + 2] === '' ? 'bg-white text-slate-800 shadow-sm dark:bg-[#201f1b] dark:text-slate-100' : 'text-slate-400 dark:text-slate-500'}`}
-                          >
-                            {en ? 'Not Open' : 'لم ينزل'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = [...loserCards];
-                              if (next[teamIdx + 2] === '') next[teamIdx + 2] = '0';
-                              setLoserCards(next);
-                            }}
-                            className={`rounded-lg py-1 px-1 transition text-center ${loserCards[teamIdx + 2] !== '' ? 'bg-white text-slate-800 shadow-sm dark:bg-[#201f1b] dark:text-slate-100' : 'text-slate-400 dark:text-slate-500'}`}
-                          >
-                            {en ? 'Opened' : 'نزل'}
-                          </button>
-                        </div>
-
-                        {loserCards[teamIdx + 2] === '' ? (
-                          <div className="flex flex-col items-center justify-center h-20 rounded-2xl border border-red-500/10 bg-red-500/5 dark:bg-red-500/10 p-2 text-center select-none animate-in fade-in duration-200">
-                            <span className="text-[9px] font-black text-red-500 dark:text-red-400 leading-tight uppercase">
-                              {en ? 'Auto Penalty' : 'عقوبة تلقائية'}
-                            </span>
-                            <span className="text-base font-black text-red-600 dark:text-red-400 mt-0.5">
-                              +{handKindDefaults[kind]}
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="flex flex-col gap-1.5 animate-in fade-in duration-200">
-                            <input
-                              type="number"
-                              inputMode="numeric"
-                              min={0}
-                              className="w-full h-10 text-center text-base font-black placeholder:text-slate-300 dark:placeholder:text-slate-700 bg-white/75 dark:bg-[#1a1915]/60 border border-slate-200 dark:border-white/5 rounded-xl outline-none focus:border-red-500 focus:ring-4 focus:ring-red-500/10 dark:focus:ring-red-500/20 transition-all duration-200"
-                              placeholder="0"
-                              value={loserCards[teamIdx + 2] ?? ''}
-                              onChange={(e) => {
-                                const next = [...loserCards];
-                                next[teamIdx + 2] = e.target.value === '' ? '0' : String(Math.max(0, Number(e.target.value) || 0));
-                                setLoserCards(next);
-                              }}
-                            />
-                            {/* Shortcuts */}
-                            <div className="flex justify-center gap-1">
-                              {[10, 20, 50].map((inc) => (
-                                <button
-                                  key={inc}
-                                  type="button"
-                                  className="flex-1 inline-flex h-6 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-[9px] font-black text-slate-500 shadow-sm transition hover:bg-slate-50 active:scale-95 dark:border-white/[0.04] dark:bg-white/[0.02] dark:text-slate-400"
-                                  onClick={() => {
-                                    const next = [...loserCards];
-                                    const currentVal = Number(next[teamIdx + 2]) || 0;
-                                    next[teamIdx + 2] = String(currentVal + inc);
-                                    setLoserCards(next);
-                                  }}
-                                >
-                                  +{inc}
-                                </button>
-                              ))}
-                              <button
-                                type="button"
-                                className="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-red-200/50 bg-red-50/50 text-[9px] font-black text-red-500 shadow-sm transition hover:bg-red-50 active:scale-95 dark:border-red-500/10 dark:bg-red-500/5 dark:text-red-400"
-                                onClick={() => {
-                                  const next = [...loserCards];
-                                  next[teamIdx + 2] = '0';
-                                  setLoserCards(next);
-                                }}
-                              >
-                                ×
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
+                    ))}
                   </div>
-                ))
-              ) : (
-                match.players.map((p, i) => i !== winner && (
-                  <div key={i} className="flex flex-col gap-3 rounded-[2rem] border border-slate-200/60 bg-slate-50/40 p-4 dark:border-white/[0.03] dark:bg-white/[0.01] animate-in fade-in duration-200">
-                    <div className="truncate px-1 text-center text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center justify-center gap-1.5">
-                      <PlayerAvatar name={p} size="sm" className="h-5 w-5 ring-1 ring-slate-200 dark:ring-white/10" />
-                      <span className="truncate max-w-[5rem]">{p}</span>
-                    </div>
-
-                    {/* Segmented Control */}
-                    <div className="grid grid-cols-2 gap-0.5 rounded-xl bg-slate-200/60 p-0.5 dark:bg-white/5 text-[9px] font-black">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = [...loserCards];
-                          next[i] = '';
-                          setLoserCards(next);
-                        }}
-                        className={`rounded-lg py-1 px-1 transition text-center ${loserCards[i] === '' ? 'bg-white text-slate-800 shadow-sm dark:bg-[#201f1b] dark:text-slate-100' : 'text-slate-400 dark:text-slate-500'}`}
-                      >
-                        {en ? 'Not Open' : 'لم ينزل'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = [...loserCards];
-                          if (next[i] === '') next[i] = '0';
-                          setLoserCards(next);
-                        }}
-                        className={`rounded-lg py-1 px-1 transition text-center ${loserCards[i] !== '' ? 'bg-white text-slate-800 shadow-sm dark:bg-[#201f1b] dark:text-slate-100' : 'text-slate-400 dark:text-slate-500'}`}
-                      >
-                        {en ? 'Opened' : 'نزل'}
-                      </button>
-                    </div>
-
-                    {loserCards[i] === '' ? (
-                      <div className="flex flex-col items-center justify-center h-20 rounded-2xl border border-red-500/10 bg-red-500/5 dark:bg-red-500/10 p-2 text-center select-none animate-in fade-in duration-200">
-                        <span className="text-[9px] font-black text-red-500 dark:text-red-400 leading-tight uppercase">
-                          {en ? 'Auto Penalty' : 'عقوبة تلقائية'}
-                        </span>
-                        <span className="text-base font-black text-red-600 dark:text-red-400 mt-0.5">
-                          +{handKindDefaults[kind]}
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="flex flex-col gap-1.5 animate-in fade-in duration-200">
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          className="w-full h-10 text-center text-base font-black placeholder:text-slate-300 dark:placeholder:text-slate-700 bg-white/75 dark:bg-[#1a1915]/60 border border-slate-200 dark:border-white/5 rounded-xl outline-none focus:border-red-500 focus:ring-4 focus:ring-red-500/10 dark:focus:ring-red-500/20 transition-all duration-200"
-                          placeholder="0"
-                          value={loserCards[i] ?? ''}
-                          onChange={(e) => {
-                            const next = [...loserCards];
-                            next[i] = e.target.value === '' ? '0' : String(Math.max(0, Number(e.target.value) || 0));
-                            setLoserCards(next);
-                          }}
-                        />
-                        {/* Shortcuts */}
-                        <div className="flex justify-center gap-1">
-                          {[10, 20, 50].map((inc) => (
-                            <button
-                              key={inc}
-                              type="button"
-                              className="flex-1 inline-flex h-6 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-[9px] font-black text-slate-500 shadow-sm transition hover:bg-slate-50 active:scale-95 dark:border-white/[0.04] dark:bg-white/[0.02] dark:text-slate-400"
-                              onClick={() => {
-                                const next = [...loserCards];
-                                const currentVal = Number(next[i]) || 0;
-                                next[i] = String(currentVal + inc);
-                                setLoserCards(next);
-                              }}
-                            >
-                              +{inc}
-                            </button>
-                          ))}
-                          <button
-                            type="button"
-                            className="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-red-200/50 bg-red-50/50 text-[9px] font-black text-red-500 shadow-sm transition hover:bg-red-50 active:scale-95 dark:border-red-500/10 dark:bg-red-500/5 dark:text-red-400"
-                            onClick={() => {
-                              const next = [...loserCards];
-                              next[i] = '0';
-                              setLoserCards(next);
-                            }}
-                          >
-                            ×
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
+                );
+              }
+              return (
+                <div className="space-y-2">
+                  {match.players.map((pl, i) => i !== winner && (
+                    <LoserCardField key={i} en={en} name={pl} value={loserCards[i] ?? ''} mult={mult} dflt={dflt} onChange={(v) => setAt(i, v)} />
+                  ))}
+                </div>
+              );
+            })()}
           </div>
 
           {/* Live Preview Summary */}
@@ -827,4 +568,90 @@ function kindHelp(kind: HandKind, en: boolean): string {
     case 'h200':
       return en ? 'Hand 200: winner -40, loser card points x2' : 'هند 200: الفائز −40، الخاسر يضاف عليه نقاط الورق ×2';
   }
+}
+
+/** One loser's cards: "not opened" (auto penalty) or the points left in hand. */
+function LoserCardField({
+  en,
+  name,
+  value,
+  mult,
+  dflt,
+  onChange,
+}: {
+  en: boolean;
+  name: string;
+  value: string;
+  mult: number;
+  dflt?: number;
+  onChange: (v: string) => void;
+}) {
+  const opened = value !== '';
+  const pts = opened ? Math.round((Number(value) || 0) * mult) : dflt ?? 0;
+  return (
+    <div className="rounded-2xl border border-slate-200/70 bg-white p-2.5 shadow-sm dark:border-white/[0.06] dark:bg-white/[0.03]">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <PlayerAvatar name={name} size="sm" />
+          <span className="truncate text-sm font-extrabold text-slate-800 dark:text-slate-100">{name}</span>
+        </div>
+        <span dir="ltr" className="shrink-0 rounded-full bg-red-500/10 px-2.5 py-0.5 text-sm font-black tabular-nums text-red-500">+{pts}</span>
+      </div>
+
+      <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-black dark:bg-white/[0.05]">
+        <button
+          type="button"
+          onClick={() => onChange('')}
+          className={'rounded-lg py-2 transition ' + (!opened ? 'bg-white text-slate-800 shadow-sm dark:bg-[#2a2924] dark:text-white' : 'text-slate-400 dark:text-slate-500')}
+        >
+          {en ? 'Not opened' : 'لم ينزل'}
+        </button>
+        <button
+          type="button"
+          onClick={() => onChange(opened ? value : '0')}
+          className={'rounded-lg py-2 transition ' + (opened ? 'bg-white text-slate-800 shadow-sm dark:bg-[#2a2924] dark:text-white' : 'text-slate-400 dark:text-slate-500')}
+        >
+          {en ? 'Opened' : 'نزل'}
+        </button>
+      </div>
+
+      {opened ? (
+        <div className="mt-2 space-y-2">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            dir="ltr"
+            className="h-12 w-full rounded-xl border-2 border-slate-200/80 bg-white/70 text-center text-xl font-black outline-none transition focus:border-red-500 focus:ring-4 focus:ring-red-500/10 dark:border-white/10 dark:bg-[#1a1915]/60"
+            placeholder="0"
+            value={value}
+            onChange={(e) => onChange(e.target.value === '' ? '0' : String(Math.max(0, Number(e.target.value) || 0)))}
+          />
+          <div dir="ltr" className="grid grid-cols-5 gap-1">
+            {[5, 10, 20, 50].map((inc) => (
+              <button
+                key={inc}
+                type="button"
+                onClick={() => onChange(String((Number(value) || 0) + inc))}
+                className="h-9 rounded-lg bg-slate-100 text-xs font-black text-slate-600 transition active:scale-90 dark:bg-white/[0.06] dark:text-slate-300"
+              >
+                +{inc}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => onChange('0')}
+              className="h-9 rounded-lg bg-red-500/10 text-xs font-black text-red-500 transition active:scale-90"
+            >
+              0
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-2 text-center text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+          {en ? 'Automatic penalty' : 'عقوبة تلقائية'}
+        </div>
+      )}
+    </div>
+  );
 }

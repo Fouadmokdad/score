@@ -1,6 +1,5 @@
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
 import { applyPreferences, useSettings } from './store/settings';
 import { setSoundEnabled } from './utils/sound';
 import Home from './pages/Home';
@@ -32,14 +31,8 @@ export default function App() {
   return (
     <>
       <Onboarding />
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={location.pathname}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
-        >
+      {/* No fade between pages: fading the whole screen made it go dark for a moment and breaks the glass blur. */}
+      <div key={location.pathname} className="page-enter">
           <Routes location={location}>
             <Route path="/" element={<Home />} />
             <Route path="/history" element={<History />} />
@@ -60,8 +53,7 @@ export default function App() {
             <Route path="/match/:id/tarneeb-400" element={<TarneebGame variant="400" />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </motion.div>
-      </AnimatePresence>
+      </div>
     </>
   );
 }

@@ -329,9 +329,9 @@ html:not(.dark) .shadow-xl {
 html.glass body { background: #0d0f14; }
 html.glass:not(.dark) body { background: #eef1f6; }
 
-html.glass .app-shell { background: transparent; position: relative; isolation: isolate; }
-/* Soft colourful light behind the glass, fixed so it does not cost anything on scroll */
-html.glass .app-shell::before {
+html.glass .app-shell { background: transparent; }
+/* Soft colourful light behind the glass. It lives on <body> so it stays put while pages change. */
+html.glass body::before {
   content: '';
   position: fixed;
   inset: -10%;
@@ -342,9 +342,8 @@ html.glass .app-shell::before {
     radial-gradient(32rem 28rem at 95% 20%, rgba(139, 92, 246, 0.30), transparent 60%),
     radial-gradient(36rem 30rem at 80% 95%, rgba(245, 158, 11, 0.22), transparent 60%),
     radial-gradient(30rem 26rem at 5% 80%, rgba(59, 130, 246, 0.22), transparent 60%);
-  filter: blur(20px);
 }
-html.glass:not(.dark) .app-shell::before { opacity: 0.75; }
+html.glass:not(.dark) body::before { opacity: 0.75; }
 
 /* Solid page wrappers become see-through */
 html.glass [class*="bg-[#f8fafc]"],
@@ -431,3 +430,7 @@ html.glass .btn-primary {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -2px 0 rgba(0, 0, 0, 0.12), 0 10px 26px rgb(var(--accent) / 0.35);
 }
 html.glass .btn-primary:active { transform: scale(0.97); }
+
+/* Page change: content slides up a touch. Transform only, so the glass stays blurred and nothing goes dark. */
+@keyframes page-in { from { transform: translateY(6px); } to { transform: none; } }
+.page-enter main > * { animation: page-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }

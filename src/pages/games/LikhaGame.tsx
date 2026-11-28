@@ -4,6 +4,7 @@ import { Layout } from '../../components/Layout';
 import { ScoreTable } from '../../components/ScoreTable';
 import { PlayerAvatar } from '../../components/PlayerAvatar';
 import { ManualFinishMatch } from '../../components/ManualFinishMatch';
+import { SeriesBanner } from '../../components/SeriesBanner';
 import { useMatches, computeTotals } from '../../store/matches';
 import {
   calcLikhaRound,
@@ -63,7 +64,7 @@ export default function LikhaGame() {
   if (series) {
     for (const m of matches) {
       const w = m.config?.winnerTeam;
-      if (m.id !== match.id && m.config?.series?.id === series.id && (w === 0 || w === 1)) tally[w as 0 | 1] += 1;
+      if (m.id !== match.id && m.finished && m.config?.series?.id === series.id && (w === 0 || w === 1)) tally[w as 0 | 1] += 1;
     }
     if (winnerTeam !== null) tally[winnerTeam] += 1;
   }
@@ -140,16 +141,13 @@ export default function LikhaGame() {
       <div id="score-table-capture" className="bg-[#f8fafc] dark:bg-[#1b1a17] -mx-1 px-1 pb-2">
       {/* Series banner */}
       {series && (
-        <div className="mb-3 flex items-center justify-between rounded-2xl border border-black/[0.05] bg-white/80 px-4 py-2.5 dark:border-white/[0.06] dark:bg-white/[0.03]">
-          <div className="text-xs font-extrabold text-slate-500 dark:text-slate-400">
-            {en ? `Game ${series.game} · Best of ${series.bestOf}` : `اللعبة ${series.game} · أفضل ${series.bestOf}`}
-          </div>
-          <div dir="ltr" className="flex items-center gap-2 text-lg font-black tabular-nums">
-            <span className="text-[rgb(var(--accent))] dark:text-[rgb(var(--accent-dark))]">A {tally[0]}</span>
-            <span className="text-slate-300 dark:text-slate-600">–</span>
-            <span className="text-amber-500">{tally[1]} B</span>
-          </div>
-        </div>
+        <SeriesBanner
+          series={series}
+          tally={tally}
+          labels={[teamLabel(0), teamLabel(1)]}
+          subLabels={[teamNamesOf(0), teamNamesOf(1)]}
+          winner={seriesWinner}
+        />
       )}
 
       {/* Hero card — players, totals, progress toward the limit */}

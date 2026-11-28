@@ -48,12 +48,12 @@ const PARTNERS = (kind: GameKind): GameMode => ({ kind, ar: 'شراكة', en: 'P
 
 /** One card per game; games with more than one mode ask which one on tap. */
 const FAMILIES: GameFamily[] = [
-  { id: 'likha', ar: 'ليخة', en: 'Likha', image: 'games/likha.png', modes: [{ kind: 'likha', ar: 'ليخة', en: 'Likha', hintAr: '', hintEn: '', icon: <Spade className="h-5 w-5" /> }] },
-  { id: 'trix', ar: 'تركس', en: 'Trix', image: 'games/trix.png', modes: [SOLO('trix-solo'), PARTNERS('trix-partners')] },
-  { id: 'complex', ar: 'كومبلكس', en: 'Complex', image: 'games/trix-complex.png', modes: [SOLO('complex-solo'), PARTNERS('complex-partners')] },
-  { id: 'hand', ar: 'هند', en: 'Hand', image: 'games/hand.png', modes: [SOLO('hand-solo'), PARTNERS('hand-partners')] },
+  { id: 'likha', ar: 'ليخة', en: 'Likha', image: 'games/cards/likha.jpg', modes: [{ kind: 'likha', ar: 'ليخة', en: 'Likha', hintAr: '', hintEn: '', icon: <Spade className="h-5 w-5" /> }] },
+  { id: 'trix', ar: 'تركس', en: 'Trix', image: 'games/cards/trix.jpg', modes: [SOLO('trix-solo'), PARTNERS('trix-partners')] },
+  { id: 'complex', ar: 'كومبلكس', en: 'Complex', image: 'games/cards/complex.jpg', modes: [SOLO('complex-solo'), PARTNERS('complex-partners')] },
+  { id: 'hand', ar: 'هند', en: 'Hand', image: 'games/cards/hand.jpg', modes: [SOLO('hand-solo'), PARTNERS('hand-partners')] },
   {
-    id: 'tarneeb', ar: 'طرنيب', en: 'Tarneeb', image: 'games/tarneeb-400.png',
+    id: 'tarneeb', ar: 'طرنيب', en: 'Tarneeb', image: 'games/cards/tarneeb.jpg',
     modes: [
       { kind: 'tarneeb', ar: 'عادي', en: 'Regular', hintAr: 'لـ 41 نقطة', hintEn: 'Up to 41', icon: <Gem className="h-5 w-5" /> },
       { kind: 'tarneeb-400', ar: '400', en: '400', hintAr: 'طرنيب 400', hintEn: 'Tarneeb 400', icon: <Crown className="h-5 w-5" /> },

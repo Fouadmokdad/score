@@ -7,7 +7,8 @@ import { registerSW } from 'virtual:pwa-register';
 import { AndroidBackButton } from './components/AndroidBackButton';
 import { ConfirmProvider } from './components/ConfirmDialog';
 
-registerSW({ immediate: true });
+// New versions wait quietly and apply the next time the app is opened (or via the refresh button).
+registerSW({ immediate: true, onNeedRefresh() {} });
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

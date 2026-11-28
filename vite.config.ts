@@ -7,7 +7,9 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt' keeps a new version waiting instead of reloading the page mid-use
+      // (autoUpdate caused a visible flash/refresh while playing); it applies on next launch.
+      registerType: 'prompt',
       includeAssets: ['favicon-32.png', 'pwa-192.png', 'pwa-512.png', 'apple-touch-icon.png', 'app-icon.png'],
       workbox: {
         cleanupOutdatedCaches: true,

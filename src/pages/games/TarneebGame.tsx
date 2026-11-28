@@ -17,6 +17,8 @@ import {
   tarneeb400MinBid,
   tarneeb400MinTotalBid,
 } from '../../logic/tarneeb';
+import { useSeriesFlow } from '../../hooks/useSeriesFlow';
+import { SeriesBanner, SeriesResult } from '../../components/SeriesBanner';
 import { computeTotals, useMatches } from '../../store/matches';
 import { useSettings } from '../../store/settings';
 import { ShareMatchCardModal } from '../../components/ShareMatchCardModal';
@@ -26,7 +28,8 @@ type Variant = 'regular' | '400';
 export default function TarneebGame({ variant }: { variant: Variant }) {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { getMatch, addRound, finishMatch } = useMatches();
+  const { getMatch, addRound } = useMatches();
+  const sf = useSeriesFlow();
   const { language } = useSettings();
   const t = copy[language];
   const en = language === 'en';
@@ -55,6 +58,7 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
   const target = variant === '400' ? TARNEEB_400_TARGET : match.config.target ?? TARNEEB_DEFAULT_TARGET;
   const winnerIndex = variant === '400' ? getTarneeb400Winner(totals) : totals.findIndex((total) => total >= target);
   const matchOver = winnerIndex !== -1;
+  const sv = sf.view(match, match.players, matchOver ? winnerIndex : undefined);
 
   const submitRegular = () => {
     const r = calcTarneebRound({
@@ -84,8 +88,7 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
   };
 
   const finish = () => {
-    finishMatch(match.id, winnerIndex >= 0 ? winnerIndex : undefined);
-    navigate('/');
+    sv.finishGame(winnerIndex >= 0 ? winnerIndex : undefined);
   };
 
   const title = variant === '400' ? gameText[language].labels['tarneeb-400'] : gameText[language].labels.tarneeb;
@@ -93,6 +96,7 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
   return (
     <Layout back title={title} headerAction={<ShareButton targetId="score-table-capture" />}>
       <div id="score-table-capture" className="bg-[#f8fafc] dark:bg-[#1b1a17] -mx-1 px-1 pb-2">
+        {sv.series && <SeriesBanner series={sv.series} tally={sv.tally} labels={sv.labels} winner={sv.seriesWinner} />}
         <GameScoreHeader match={match} />
         <div className="game-status">
           <span>{t.round} {match.rounds.length + 1}</span>
@@ -102,7 +106,7 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
         <ScoreTable match={match} />
       </div>
 
-      {!matchOver && <ManualFinishMatch match={match} />}
+      {!matchOver && <ManualFinishMatch match={match} onFinish={sv.series ? sv.finishGame : undefined} />}
 
       {!matchOver && !showRoundForm && (
         <button className="btn-primary mt-4 w-full py-4 text-lg" onClick={() => setShowRoundForm(true)}>
@@ -163,10 +167,11 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
         <div className="mt-4 space-y-2">
           <div className="card text-center font-bold text-[rgb(var(--accent))]">
             {en ? 'Winner' : 'الفائز'}: {match.players[winnerIndex]} ({totals[winnerIndex]})
+            <SeriesResult winner={sv.seriesWinner} labels={sv.labels} />
           </div>
           <div className="flex gap-2">
             <button className="btn-primary flex-1" onClick={finish}>
-              <Flag className="h-4 w-4" /> {en ? 'Finish match' : 'إنهاء المباراة'}
+              <Flag className="h-4 w-4" /> {sv.finishLabel(en, en ? 'Finish match' : 'إنهاء المباراة')}
             </button>
             <button
               className="border-2 border-amber-500/30 bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 dark:text-amber-400 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl text-sm font-bold transition-all"

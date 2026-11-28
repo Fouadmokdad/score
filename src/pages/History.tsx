@@ -8,6 +8,7 @@ import { useSettings } from '../store/settings';
 import { PlayerAvatar } from '../components/PlayerAvatar';
 import type { GameKind, Match } from '../types';
 import { countHandWins } from '../logic/hand';
+import { gameWinnerOf, seriesSides, seriesWinsNeeded } from '../logic/series';
 import { useConfirm } from '../components/ConfirmDialog';
 import { EmptyState } from '../components/EmptyState';
 import { CountUp } from '../components/CountUp';
@@ -231,7 +232,7 @@ function MatchCard({ match, language, onDelete }: { match: Match; language: 'en'
   );
 }
 
-/* ─── Series Card (Likha best-of group) ─── */
+/* ─── Series Card (best-of group, any game) ─── */
 function SeriesCard({ games, language, onDelete }: { games: Match[]; language: 'en' | 'ar'; onDelete: (id: string) => void }) {
   const en = language === 'en';
   const confirm = useConfirm();
@@ -239,42 +240,47 @@ function SeriesCard({ games, language, onDelete }: { games: Match[]; language: '
   const ordered = [...games].sort((a, b) => a.createdAt - b.createdAt);
   const first = ordered[0];
   const series = first.config.series as { id: string; bestOf: number };
-  const need = Math.ceil(series.bestOf / 2);
-  const tally: [number, number] = [0, 0];
+  const need = seriesWinsNeeded(series.bestOf);
+  const { labels, groups } = seriesSides(first, en);
+  const tally = labels.map(() => 0);
   ordered.forEach((m) => {
-    const w = m.config?.winnerTeam;
-    if (w === 0 || w === 1) tally[w as 0 | 1] += 1;
+    const w = m.finished ? gameWinnerOf(m) : undefined;
+    if (w !== undefined && w < tally.length) tally[w] += 1;
   });
-  const winner = tally[0] >= need ? 0 : tally[1] >= need ? 1 : null;
-  const team = (i: number) => `${en ? 'Team' : 'الفريق'} ${i === 0 ? 'A' : 'B'}`;
-  const names = (i: number) => (i === 0 ? [0, 1] : [2, 3]).map((k) => first.players[k]).join(en ? ' & ' : ' و ');
+  const winnerIdx = tally.findIndex((v) => v >= need);
+  const winner = winnerIdx === -1 ? null : winnerIdx;
+  const sideScore = (m: Match) => {
+    const tt = computeTotals(m);
+    return groups ? groups.map((g) => g.reduce((x, i) => x + (tt[i] || 0), 0)) : tt;
+  };
   const dateStr = new Date(first.createdAt).toLocaleDateString(en ? 'en-US' : 'ar-SY-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
 
   return (
     <div className="overflow-hidden rounded-3xl border border-black/[0.04] bg-white/95 p-4 shadow-sm dark:border-white/5 dark:bg-[#1a1915]">
-      <div className={'mb-4 rounded-2xl bg-gradient-to-br p-3 text-white shadow-inner ' + GRADIENTS.likha}>
+      <div className={'mb-4 rounded-2xl bg-gradient-to-br p-3 text-white shadow-inner ' + GRADIENTS[first.kind]}>
         <div className="flex items-center justify-between gap-3">
-          <div>
-            <div className="text-lg font-black leading-tight">{en ? `Series · Best of ${series.bestOf}` : `بارتي · أفضل ${series.bestOf}`}</div>
+          <div className="min-w-0">
+            <div className="truncate text-lg font-black leading-tight">
+              {gameText[language].labels[first.kind]} · {en ? `Best of ${series.bestOf}` : `بارتي أفضل ${series.bestOf}`}
+            </div>
             <div className="mt-1 text-[10px] font-bold uppercase tracking-wider text-white/75">
               {ordered.length} {en ? 'games' : 'ألعاب'} · {dateStr}
             </div>
           </div>
-          <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
+          <span className="shrink-0 rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
             {winner !== null ? (en ? 'Finished' : 'منتهي') : en ? 'In progress' : 'جارية'}
           </span>
         </div>
       </div>
 
-      <div className="flex items-center justify-between px-1" dir="ltr">
-        {[0, 1].map((i) => (
-          <div key={i} className="flex flex-1 flex-col items-center">
+      <div className="flex items-start justify-between px-1" dir="ltr">
+        {labels.map((label, i) => (
+          <div key={i} className="flex min-w-0 flex-1 flex-col items-center px-1">
             <div className="flex items-center gap-1.5">
               {winner === i && <Trophy className="h-4 w-4 text-amber-500" />}
               <div className={'text-4xl font-black ' + (winner === i ? 'text-amber-500' : 'text-slate-800 dark:text-white')}>{tally[i]}</div>
             </div>
-            <div className="mt-1 text-xs font-black text-slate-700 dark:text-slate-200">{team(i)}</div>
-            <div className="w-full truncate text-center text-[10px] font-bold text-slate-500 dark:text-slate-400">{names(i)}</div>
+            <div className="w-full truncate text-center text-xs font-black text-slate-700 dark:text-slate-200">{label}</div>
           </div>
         ))}
       </div>
@@ -282,20 +288,18 @@ function SeriesCard({ games, language, onDelete }: { games: Match[]; language: '
       {open && (
         <div className="mt-4 space-y-2">
           {ordered.map((m, idx) => {
-            const tt = computeTotals(m);
-            const w = m.config?.winnerTeam;
+            const sc = sideScore(m);
+            const w = m.finished ? gameWinnerOf(m) : undefined;
             return (
               <Link
                 key={m.id}
-                to={`/match/${m.id}/likha`}
-                className="flex items-center justify-between rounded-2xl bg-black/[0.03] px-3 py-2.5 text-sm font-bold transition active:scale-[0.99] dark:bg-white/[0.05]"
+                to={`/match/${m.id}/${m.kind}`}
+                className="flex items-center justify-between gap-2 rounded-2xl bg-black/[0.03] px-3 py-2.5 text-sm font-bold transition active:scale-[0.99] dark:bg-white/[0.05]"
               >
-                <span className="text-slate-500">{en ? `Game ${idx + 1}` : `اللعبة ${idx + 1}`}</span>
-                <span dir="ltr" className="text-slate-800 dark:text-white">
-                  {tt[0] + tt[1]} – {tt[2] + tt[3]}
-                </span>
-                <span className={'rounded-full px-2.5 py-0.5 text-[11px] ' + (w === 0 || w === 1 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400')}>
-                  {w === 0 || w === 1 ? `${team(w)} ${en ? 'won' : 'فاز'}` : en ? 'Playing' : 'جارية'}
+                <span className="shrink-0 text-slate-500">{en ? `Game ${idx + 1}` : `اللعبة ${idx + 1}`}</span>
+                <span dir="ltr" className="min-w-0 truncate text-slate-800 dark:text-white">{sc.join(' – ')}</span>
+                <span className={'shrink-0 max-w-[40%] truncate rounded-full px-2.5 py-0.5 text-[11px] ' + (w !== undefined ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400')}>
+                  {w !== undefined ? `${labels[w] ?? ''} ${en ? 'won' : 'فاز'}` : en ? 'Playing' : 'جارية'}
                 </span>
               </Link>
             );

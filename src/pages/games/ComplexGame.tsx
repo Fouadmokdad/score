@@ -9,6 +9,8 @@ import { ShareButton } from '../../components/ShareButton';
 import { GameScoreHeader } from '../../components/GameScoreHeader';
 import { gameText } from '../../i18n';
 import { calcTrixRound } from '../../logic/trix';
+import { useSeriesFlow } from '../../hooks/useSeriesFlow';
+import { SeriesBanner, SeriesResult } from '../../components/SeriesBanner';
 import { computeTotals, useMatches } from '../../store/matches';
 import { useSettings } from '../../store/settings';
 import { ShareMatchCardModal } from '../../components/ShareMatchCardModal';
@@ -20,7 +22,8 @@ const TOTAL_COMPLEX_ROUNDS = 8;
 export default function ComplexGame({ variant = 'solo' }: { variant?: 'solo' | 'partners' }) {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { getMatch, addRound, finishMatch } = useMatches();
+  const { getMatch, addRound } = useMatches();
+  const sf = useSeriesFlow();
   const { language } = useSettings();
   const en = language === 'en';
   const match = id ? getMatch(id) : undefined;
@@ -63,6 +66,10 @@ export default function ComplexGame({ variant = 'solo' }: { variant?: 'solo' | '
     [match.players[1], match.players[3]],
   ];
   const teamTotals = [displayTotals[0] + displayTotals[2], displayTotals[1] + displayTotals[3]];
+  const gameWinner = variant === 'partners'
+    ? (teamTotals[0] >= teamTotals[1] ? 0 : 1)
+    : displayTotals.indexOf(Math.max(...displayTotals));
+  const sv = sf.view(match, variant === 'partners' ? teamLabels : match.players, remaining <= 0 ? gameWinner : undefined);
   const tableMatch = variant === 'partners'
     ? {
         ...match,
@@ -125,22 +132,14 @@ export default function ComplexGame({ variant = 'solo' }: { variant?: 'solo' | '
     else if (trixOrder.length < 4) setTrixOrder([...trixOrder, i]);
   };
 
-  const finish = () => {
-    if (variant === 'partners') {
-      finishMatch(match.id, teamTotals[0] >= teamTotals[1] ? 0 : 1);
-    } else {
-      const totals = computeTotals(match);
-      const max = Math.max(...totals);
-      finishMatch(match.id, totals.indexOf(max));
-    }
-    navigate('/');
-  };
+  const finish = () => sv.finishGame(gameWinner);
 
   const title = gameText[language].labels[variant === 'partners' ? 'complex-partners' : 'complex-solo'];
 
   return (
     <Layout back title={title} headerAction={<ShareButton targetId="score-table-capture" />}>
       <div id="score-table-capture" className="bg-[#f8fafc] dark:bg-[#1b1a17] -mx-1 px-1 pb-2">
+      {sv.series && <SeriesBanner series={sv.series} tally={sv.tally} labels={sv.labels} winner={sv.seriesWinner} />}
         <GameScoreHeader
           match={match}
           totals={variant === 'partners' ? teamTotals : undefined}
@@ -154,7 +153,7 @@ export default function ComplexGame({ variant = 'solo' }: { variant?: 'solo' | '
         <ScoreTable match={tableMatch} />
       </div>
 
-      {remaining > 0 && <ManualFinishMatch match={match} winnerIndex={variant === 'partners' ? (teamTotals[0] >= teamTotals[1] ? 0 : 1) : undefined} />}
+      {remaining > 0 && <ManualFinishMatch match={match} winnerIndex={variant === 'partners' ? (teamTotals[0] >= teamTotals[1] ? 0 : 1) : undefined} onFinish={sv.series ? sv.finishGame : undefined} />}
 
       {remaining > 0 && !showRoundForm && (
         <button className="btn-primary mt-4 w-full py-4 text-lg" onClick={() => setShowRoundForm(true)}>
@@ -322,9 +321,15 @@ export default function ComplexGame({ variant = 'solo' }: { variant?: 'solo' | '
 
       {remaining <= 0 && (
         <div className="mt-4 space-y-2">
+          {sv.series && (
+            <div className="card text-center font-bold text-[rgb(var(--accent))]">
+              {en ? 'Game winner' : 'فاز باللعبة'}: {sv.labels[gameWinner]}
+              <SeriesResult winner={sv.seriesWinner} labels={sv.labels} />
+            </div>
+          )}
           <div className="flex gap-2">
             <button className="btn-primary flex-1" onClick={finish}>
-              <Flag className="h-4 w-4" /> {en ? 'Finish match' : 'إنهاء المباراة'}
+              <Flag className="h-4 w-4" /> {sv.finishLabel(en, en ? 'Finish match' : 'إنهاء المباراة')}
             </button>
             <button
               className="border-2 border-amber-500/30 bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 dark:text-amber-400 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl text-sm font-bold transition-all"

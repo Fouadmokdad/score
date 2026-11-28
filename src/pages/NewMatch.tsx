@@ -1,4 +1,5 @@
 import { useNavigate, useParams } from 'react-router-dom';
+import { newSeriesId } from '../logic/series';
 import { Layout } from '../components/Layout';
 import { PlayerSetup } from '../components/PlayerSetup';
 import { type GameKind } from '../types';
@@ -41,6 +42,36 @@ export default function NewMatch() {
   const [likhaTeams, setLikhaTeams] = useState(true);
   const [bestOf, setBestOf] = useState(0);
 
+  const seriesPicker = (
+    <div>
+      <label className="label">{language === 'ar' ? 'عدد الألعاب (بارتي)' : 'Series (best of)'}</label>
+      <div className="grid grid-cols-3 gap-2">
+        {[0, 3, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            className={
+              'rounded-xl border px-3 py-2.5 text-sm font-bold ' +
+              (bestOf === n
+                ? 'border-[rgb(var(--accent))] bg-[rgb(var(--accent))] text-white'
+                : 'border-black/[0.08] dark:border-slate-700')
+            }
+            onClick={() => setBestOf(n)}
+          >
+            {n === 0 ? (language === 'ar' ? 'لعبة وحدة' : 'Single game') : language === 'ar' ? `${n} ألعاب` : `Best of ${n}`}
+          </button>
+        ))}
+      </div>
+      {bestOf > 0 && (
+        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+          {language === 'ar'
+            ? `أول ${isLikha || isPartners || isFourSeatPartnership ? 'فريق' : 'واحد'} بيربح ${Math.ceil(bestOf / 2)} ألعاب بياخد البارتي`
+            : `First ${isLikha || isPartners || isFourSeatPartnership ? 'team' : 'player'} to win ${Math.ceil(bestOf / 2)} games takes the series`}
+        </p>
+      )}
+    </div>
+  );
+
   if (!kind || !(kind in COUNT)) {
     return (
       <Layout back title={t.newMatch}>
@@ -63,7 +94,8 @@ export default function NewMatch() {
             : undefined
         }
         extra={
-          isLikha ? (
+          <div className="space-y-4">
+          {isLikha ? (
             <div className="space-y-4">
               <div>
                 <label className="label">{t.target}</label>
@@ -96,35 +128,7 @@ export default function NewMatch() {
                 </span>
               </button>
 
-              {likhaTeams && (
-                <div>
-                  <label className="label">{language === 'ar' ? 'عدد الألعاب (بارتي)' : 'Series (best of)'}</label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[0, 3, 5].map((n) => (
-                      <button
-                        key={n}
-                        type="button"
-                        className={
-                          'rounded-xl border px-3 py-2.5 text-sm font-bold ' +
-                          (bestOf === n
-                            ? 'border-[rgb(var(--accent))] bg-[rgb(var(--accent))] text-white'
-                            : 'border-black/[0.08] dark:border-slate-700')
-                        }
-                        onClick={() => setBestOf(n)}
-                      >
-                        {n === 0 ? (language === 'ar' ? 'لعبة وحدة' : 'Single game') : language === 'ar' ? `${n} ألعاب` : `Best of ${n}`}
-                      </button>
-                    ))}
-                  </div>
-                  {bestOf > 0 && (
-                    <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                      {language === 'ar'
-                        ? `أول فريق بيربح ${Math.ceil(bestOf / 2)} ألعاب بياخد البارتي`
-                        : `First team to win ${Math.ceil(bestOf / 2)} games takes the series`}
-                    </p>
-                  )}
-                </div>
-              )}
+              {likhaTeams && seriesPicker}
             </div>
           ) : isTarneeb ? (
             <div>
@@ -168,7 +172,9 @@ export default function NewMatch() {
                 ))}
               </div>
             </div>
-          ) : null
+          ) : null}
+          {!isLikha && seriesPicker}
+          </div>
         }
         onSubmit={(names) => {
           let players = names;
@@ -188,14 +194,17 @@ export default function NewMatch() {
                   originalNames: names,
                   ...(likhaTeams ? { likhaTeams: true } : {}),
                   ...(likhaTeams && bestOf > 0
-                    ? { series: { id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36), bestOf, game: 1 } }
+                    ? { series: { id: newSeriesId(), bestOf, game: 1 } }
                     : {}),
                 }
-              : isTarneeb
-                ? { target: tarneebTarget, originalNames: names }
-              : isHandSolo
-                ? { playerCount: handSoloPlayers, originalNames: names }
-              : { originalNames: names, partnership: isFourSeatPartnership },
+              : {
+                  ...(isTarneeb
+                    ? { target: tarneebTarget, originalNames: names }
+                    : isHandSolo
+                      ? { playerCount: handSoloPlayers, originalNames: names }
+                      : { originalNames: names, partnership: isFourSeatPartnership }),
+                  ...(bestOf > 0 ? { series: { id: newSeriesId(), bestOf, game: 1 } } : {}),
+                },
           });
           navigate(`/match/${id}/${kind}`);
         }}

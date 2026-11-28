@@ -6,6 +6,8 @@ import { Layout } from '../../components/Layout';
 import { ScoreTable } from '../../components/ScoreTable';
 import { PlayerAvatar } from '../../components/PlayerAvatar';
 import { ManualFinishMatch } from '../../components/ManualFinishMatch';
+import { useSeriesFlow } from '../../hooks/useSeriesFlow';
+import { SeriesBanner, SeriesResult } from '../../components/SeriesBanner';
 import { useMatches, computeTotals } from '../../store/matches';
 import {
   HAND_KINDS,
@@ -30,7 +32,8 @@ interface Props {
 export default function HandGame({ variant }: Props) {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { getMatch, addRound, removeLastRound, finishMatch } = useMatches();
+  const { getMatch, addRound, removeLastRound } = useMatches();
+  const sf = useSeriesFlow();
   const { language } = useSettings();
   const t = copy[language];
   const en = language === 'en';
@@ -62,6 +65,7 @@ export default function HandGame({ variant }: Props) {
   const totals = computeTotals(match);
   const wins = countHandWins(match.rounds, sides);
   const status = isHandMatchOver(match.rounds, sides);
+  const sv = sf.view(match, match.players, status.over ? status.winner : undefined);
   const playedRounds = match.rounds.length;
   const parsedLoserCards = loserCards.map((cards) => Number(cards) || 0);
 
@@ -115,15 +119,13 @@ export default function HandGame({ variant }: Props) {
   };
 
   const finish = () => {
+    playHaptic(ImpactStyle.Heavy);
     if (status.over && status.winner !== undefined) {
-      finishMatch(match.id, status.winner);
+      sv.finishGame(status.winner);
     } else {
       // by score (lower better) tie-breaker
-      const min = Math.min(...totals);
-      finishMatch(match.id, totals.indexOf(min));
+      sv.finishGame(totals.indexOf(Math.min(...totals)));
     }
-    playHaptic(ImpactStyle.Heavy);
-    navigate('/');
   };
 
   const title = gameText[language].labels[variant === 'solo' ? 'hand-solo' : 'hand-partners'];
@@ -142,6 +144,7 @@ export default function HandGame({ variant }: Props) {
   return (
     <Layout back title={title} headerAction={<ShareButton targetId="score-table-capture" />}>
       <div id="score-table-capture" className="bg-[#f8fafc] dark:bg-[#1b1a17] -mx-1 px-1 pb-2">
+      {sv.series && <SeriesBanner series={sv.series} tally={sv.tally} labels={sv.labels} winner={sv.seriesWinner} />}
       {/* Hero card — players, scores, date */}
       <div className="card mb-3 space-y-4">
         {/* Individual player avatars */}
@@ -280,7 +283,7 @@ export default function HandGame({ variant }: Props) {
       <ScoreTable match={match} lowerIsBetter />
       </div>
 
-      {!status.over && <ManualFinishMatch match={match} lowerIsBetter winnerIndex={status.winner} />}
+      {!status.over && <ManualFinishMatch match={match} lowerIsBetter winnerIndex={status.winner} onFinish={sv.series ? sv.finishGame : undefined} />}
 
       {!status.over && !showRoundForm && (
         <button className="btn-primary mt-4 w-full py-4 text-lg" onClick={() => setShowRoundForm(true)}>
@@ -775,10 +778,11 @@ export default function HandGame({ variant }: Props) {
             <div className="mt-1 text-xs font-normal text-slate-500">
               {en ? 'Final score' : 'النقاط النهائية'}: {match.players.map((p, i) => `${p} ${totals[i]}`).join(' • ')}
             </div>
+            <SeriesResult winner={sv.seriesWinner} labels={sv.labels} />
           </div>
           <div className="flex gap-2">
             <button className="btn-primary flex-1" onClick={finish}>
-              <Flag className="h-4 w-4" /> {en ? 'Finish match' : 'إنهاء المباراة'}
+              <Flag className="h-4 w-4" /> {sv.finishLabel(en, en ? 'Finish match' : 'إنهاء المباراة')}
             </button>
             <button
               className="border-2 border-amber-500/30 bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 dark:text-amber-400 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl text-sm font-bold transition-all"

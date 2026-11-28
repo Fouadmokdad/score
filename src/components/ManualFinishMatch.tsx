@@ -9,9 +9,11 @@ interface Props {
   match: Match;
   lowerIsBetter?: boolean;
   winnerIndex?: number;
+  /** Series games: let the game decide what happens next instead of going to history. */
+  onFinish?: (winner: number) => void;
 }
 
-export function ManualFinishMatch({ match, lowerIsBetter, winnerIndex }: Props) {
+export function ManualFinishMatch({ match, lowerIsBetter, winnerIndex, onFinish }: Props) {
   const navigate = useNavigate();
   const { finishMatch } = useMatches();
   const { language } = useSettings();
@@ -39,6 +41,10 @@ export function ManualFinishMatch({ match, lowerIsBetter, winnerIndex }: Props) 
         ? totals.indexOf(Math.min(...totals))
         : totals.indexOf(Math.max(...totals)));
 
+    if (onFinish) {
+      onFinish(selectedWinner);
+      return;
+    }
     finishMatch(match.id, selectedWinner);
     navigate('/history');
   };

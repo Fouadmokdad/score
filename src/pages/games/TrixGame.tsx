@@ -11,6 +11,7 @@ import { Plus, Undo2, Flag, Crown, Trophy } from 'lucide-react';
 import { copy, gameText } from '../../i18n';
 import { useSettings } from '../../store/settings';
 import { RoundSheet } from '../../components/RoundSheet';
+import { ChipRow } from '../../components/ChipRow';
 import { ShareButton } from '../../components/ShareButton';
 import { GameScoreHeader } from '../../components/GameScoreHeader';
 import { ShareMatchCardModal } from '../../components/ShareMatchCardModal';
@@ -276,26 +277,30 @@ export default function TrixGame({ variant = 'solo' }: { variant?: 'solo' | 'par
                   </svg>
                   {en ? `Count per player (total = ${def.maxCount})` : `العدد لكل لاعب (المجموع = ${def.maxCount})`}
                 </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {match.players.map((p, i) => (
-                    <div key={i} className="flex flex-col gap-1.5 rounded-[1.25rem] border border-slate-200/60 bg-slate-50/50 p-2.5 dark:border-white/[0.04] dark:bg-white/[0.02]">
-                      <div className="truncate text-center text-[10px] font-bold text-slate-500 dark:text-slate-400">{p}</div>
-                      <input
-                        type="number"
-                        min={0}
-                        max={def.maxCount}
-                        className="w-full h-10 text-center text-base font-black placeholder:text-slate-300 dark:placeholder:text-slate-700 bg-white/70 dark:bg-[#1a1915]/60 border-2 border-slate-200/80 dark:border-white/5 rounded-xl outline-none focus:border-yellow-500 focus:ring-4 focus:ring-yellow-500/10 transition-all duration-200"
-                        placeholder="0"
-                        value={counts[i]}
-                        onChange={(e) => {
-                          const next = [...counts];
-                          const value = e.target.value;
-                          next[i] = value === '' ? '' : String(Math.max(0, Number(value) || 0));
-                          setCounts(next);
-                        }}
-                      />
-                    </div>
-                  ))}
+                <div className="space-y-2">
+                  {match.players.map((p, i) => {
+                    const cur = counts[i] === '' ? null : Number(counts[i]);
+                    const used = counts.reduce((sum, c) => sum + (Number(c) || 0), 0);
+                    const left = def.maxCount - used;
+                    return (
+                      <div key={i} className="rounded-2xl border border-slate-200/70 bg-white p-2.5 shadow-sm dark:border-white/[0.06] dark:bg-white/[0.03]">
+                        <div className="mb-1.5 flex items-center justify-between">
+                          <span className="truncate text-xs font-extrabold text-slate-700 dark:text-slate-200">{p}</span>
+                          <span dir="ltr" className={`rounded-full px-2 py-0.5 text-xs font-black tabular-nums ${cur ? 'bg-rose-500/10 text-rose-500' : 'bg-slate-100 text-slate-400 dark:bg-white/[0.05]'}`}>
+                            {cur ? `-${cur * (def.perUnit ?? 0)}` : 0}
+                          </span>
+                        </div>
+                        <ChipRow
+                          values={Array.from({ length: def.maxCount + 1 }, (_, k) => k)}
+                          value={cur}
+                          onPick={(n) => setCounts(counts.map((x, k) => (k === i ? (cur === n ? '' : String(n)) : x)))}
+                          isDisabled={(n) => n > (cur ?? 0) + left}
+                          cols={def.maxCount > 7 ? 7 : def.maxCount + 1}
+                          tone="red"
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}

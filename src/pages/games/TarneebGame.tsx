@@ -5,6 +5,8 @@ import { Layout } from '../../components/Layout';
 import { ManualFinishMatch } from '../../components/ManualFinishMatch';
 import { ScoreTable } from '../../components/ScoreTable';
 import { RoundSheet } from '../../components/RoundSheet';
+import { ChipRow } from '../../components/ChipRow';
+import { PlayerAvatar } from '../../components/PlayerAvatar';
 import { ShareButton } from '../../components/ShareButton';
 import { GameScoreHeader } from '../../components/GameScoreHeader';
 import { copy, gameText } from '../../i18n';
@@ -77,7 +79,7 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
   };
 
   const submit400 = () => {
-    const parsedBids = bids.map((bid) => Number(bid) || 0);
+    const parsedBids = bids.map((bid, i) => Math.max(tarneeb400MinBid(totals[i]), Number(bid) || 0));
     const parsedTricks = tricks.map((trick) => Number(trick) || 0);
     const r = calcTarneeb400Round({ bids: parsedBids, tricks: parsedTricks, totalsBefore: totals });
     if (!r.ok) return setError(r.error);
@@ -90,6 +92,9 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
   const finish = () => {
     sv.finishGame(winnerIndex >= 0 ? winnerIndex : undefined);
   };
+
+  const og: string[] = match.config?.originalNames ?? [];
+  const avatarGroups: string[][] = og.length >= 4 ? [[og[0], og[2]], [og[1], og[3]]] : match.players.map((p) => p.split(/ و | & /));
 
   const title = variant === '400' ? gameText[language].labels['tarneeb-400'] : gameText[language].labels.tarneeb;
 
@@ -123,6 +128,7 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
               <RegularRoundForm
                 en={en}
                 teams={match.players}
+                avatarGroups={avatarGroups}
                 bidderTeam={bidderTeam}
                 setBidderTeam={setBidderTeam}
                 bidTricks={bidTricks}
@@ -191,9 +197,14 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
   );
 }
 
+const SectionLabel = ({ children }: { children: React.ReactNode }) => (
+  <div className="mb-2 text-[11px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">{children}</div>
+);
+
 function RegularRoundForm({
   en,
   teams,
+  avatarGroups,
   bidderTeam,
   setBidderTeam,
   bidTricks,
@@ -203,6 +214,7 @@ function RegularRoundForm({
 }: {
   en: boolean;
   teams: string[];
+  avatarGroups: string[][];
   bidderTeam: number;
   setBidderTeam: (value: number) => void;
   bidTricks: number;
@@ -210,101 +222,88 @@ function RegularRoundForm({
   wonTricks: string;
   setWonTricks: (value: string) => void;
 }) {
-  const opponentTricks = wonTricks === '' ? 13 : 13 - (Number(wonTricks) || 0);
+  const won = wonTricks === '' ? null : Number(wonTricks);
+  const preview = won === null ? null : calcTarneebRound({ bidderTeam, bidTricks, wonTricks: won });
+  const made = won !== null && won >= bidTricks;
+  const bidderWord = en ? 'Bidding team' : 'الفريق صاحب الطلب';
+
   return (
-    <>
-      {/* Bidding Team Selection */}
-      <div className="space-y-2.5">
-        <label className="flex items-center gap-1.5 text-[11px] font-black tracking-widest text-slate-400 dark:text-slate-500 uppercase">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3 text-amber-500">
-            <path fillRule="evenodd" d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z" clipRule="evenodd" />
-          </svg>
-          {en ? 'Bidding Team' : 'الفريق صاحب الطلب'}
-        </label>
-        <div className="grid grid-cols-2 gap-3">
-          {teams.map((team, i) => (
-            <button
-              key={team}
-              type="button"
-              className={
-                'relative flex flex-col items-center justify-center gap-1.5 rounded-[1.5rem] border-2 px-3 py-3.5 text-sm font-black transition-all duration-300 active:scale-[0.96] ' +
-                (bidderTeam === i
-                  ? 'border-amber-500/80 bg-gradient-to-b from-amber-500/12 to-orange-500/6 text-amber-700 dark:text-amber-300 shadow-[0_4px_20px_rgba(245,158,11,0.18)]'
-                  : 'border-slate-200/70 bg-slate-50/60 text-slate-500 hover:border-slate-300/80 hover:bg-slate-100/70 dark:border-white/[0.04] dark:bg-white/[0.02] dark:text-slate-400')
-              }
-              onClick={() => setBidderTeam(i)}
-            >
-              <div className={`h-5 w-5 rounded-full flex items-center justify-center transition-all duration-200 ${bidderTeam === i ? 'bg-amber-500 text-white shadow-md shadow-amber-500/30' : 'bg-slate-200/60 dark:bg-white/5'}`}>
-                {bidderTeam === i && (
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3">
-                    <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z" clipRule="evenodd" />
-                  </svg>
-                )}
-              </div>
-              {team}
-            </button>
-          ))}
+    <div className="space-y-4">
+      {/* Bidding team */}
+      <div>
+        <SectionLabel>{bidderWord}</SectionLabel>
+        <div className="grid grid-cols-2 gap-2.5">
+          {teams.map((team, i) => {
+            const active = bidderTeam === i;
+            return (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setBidderTeam(i)}
+                className={
+                  'flex flex-col items-center gap-2 rounded-2xl border-2 px-2 py-3 transition active:scale-[0.97] ' +
+                  (active
+                    ? 'border-amber-500 bg-amber-500/10 shadow-[0_4px_20px_rgba(245,158,11,0.18)]'
+                    : 'border-slate-200 bg-white dark:border-white/10 dark:bg-white/[0.03]')
+                }
+              >
+                <div className="flex -space-x-2 rtl:space-x-reverse">
+                  {(avatarGroups[i] || []).map((n, k) => (
+                    <div key={k} className="rounded-full ring-2 ring-white dark:ring-[#1b1a17]">
+                      <PlayerAvatar name={n} size="sm" />
+                    </div>
+                  ))}
+                </div>
+                <span className={'w-full truncate text-center text-xs font-extrabold ' + (active ? 'text-amber-700 dark:text-amber-300' : 'text-slate-600 dark:text-slate-300')}>{team}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Bid & Tricks Won */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2">
-          <label className="flex items-center gap-1.5 text-[11px] font-black tracking-widest text-slate-400 dark:text-slate-500 uppercase">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3 text-[rgb(var(--accent))]">
-              <path d="M15.98 1.804a1 1 0 0 0-1.96 0l-.24 1.192a1 1 0 0 1-.784.785l-1.192.24a1 1 0 0 0 0 1.962l1.192.24a1 1 0 0 1 .784.785l.24 1.192a1 1 0 0 0 1.962 0l.24-1.192a1 1 0 0 1 .784-.785l1.192-.24a1 1 0 0 0 0-1.962l-1.192-.24a1 1 0 0 1-.784-.785l-.24-1.192Z" />
-            </svg>
-            {en ? 'Bid' : 'الطلب'}
-          </label>
-          <div className="flex items-center justify-center overflow-hidden rounded-2xl border border-slate-200/60 dark:border-white/[0.06]">
-            <button
-              type="button"
-              onClick={() => { if (bidTricks > 7) setBidTricks(bidTricks - 1); }}
-              className={`flex h-12 w-10 items-center justify-center text-xl font-black transition-all active:scale-90 ${
-                bidTricks <= 7
-                  ? 'bg-slate-50 text-slate-300 dark:bg-white/[0.02] dark:text-slate-600 cursor-not-allowed'
-                  : 'bg-slate-100/80 text-slate-700 hover:bg-slate-200/60 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.07]'
-              }`}
-              disabled={bidTricks <= 7}
-            >−</button>
-            <div className="flex h-12 flex-1 items-center justify-center bg-[rgba(var(--accent),0.1)] text-2xl font-black text-[rgb(var(--accent))] dark:text-[rgb(var(--accent-dark))]">
-              {bidTricks}
-            </div>
-            <button
-              type="button"
-              onClick={() => { if (bidTricks < 13) setBidTricks(bidTricks + 1); }}
-              className={`flex h-12 w-10 items-center justify-center text-xl font-black transition-all active:scale-90 ${
-                bidTricks >= 13
-                  ? 'bg-slate-50 text-slate-300 dark:bg-white/[0.02] dark:text-slate-600 cursor-not-allowed'
-                  : 'bg-slate-100/80 text-slate-700 hover:bg-slate-200/60 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.07]'
-              }`}
-              disabled={bidTricks >= 13}
-            >+</button>
-          </div>
+      {/* Bid */}
+      <div className="rounded-2xl border border-slate-200/70 bg-white p-3 shadow-sm dark:border-white/[0.06] dark:bg-white/[0.03]">
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-xs font-black text-slate-500 dark:text-slate-400">{en ? 'Bid' : 'الطلب'}</span>
+          <span dir="ltr" className="rounded-full bg-amber-500/10 px-2.5 py-0.5 text-sm font-black text-amber-600 dark:text-amber-400">{bidTricks}</span>
         </div>
-        <div className="space-y-2">
-          <label className="flex items-center gap-1.5 text-[11px] font-black tracking-widest text-slate-400 dark:text-slate-500 uppercase">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3 text-blue-500">
-              <path d="M10 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM1.49 15.326a.78.78 0 0 1-.358-.442 3 3 0 0 1 4.308-3.516 6.484 6.484 0 0 0-1.905 3.959c-.023.222-.014.442.025.654a4.97 4.97 0 0 1-2.07-.655ZM16.44 15.98a4.97 4.97 0 0 0 2.07-.654.78.78 0 0 0 .357-.442 3 3 0 0 0-4.308-3.517 6.484 6.484 0 0 1 1.907 3.96 2.32 2.32 0 0 1-.026.654ZM18 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM5.304 16.19a.844.844 0 0 1-.277-.71 5 5 0 0 1 9.947 0 .843.843 0 0 1-.277.71A6.975 6.975 0 0 1 10 18a6.974 6.974 0 0 1-4.696-1.81Z" />
-            </svg>
-            {en ? 'Tricks Won' : 'لمات الفريق'}
-          </label>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={13}
-            className="w-full h-12 text-center text-lg font-black placeholder:text-slate-300 dark:placeholder:text-slate-700 bg-white/70 dark:bg-[#1a1915]/60 border-2 border-slate-200/80 dark:border-white/5 rounded-2xl outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 dark:focus:ring-amber-500/20 transition-all duration-200"
-            placeholder="0"
-            value={wonTricks}
-            onChange={(e) => setWonTricks(e.target.value === '' ? '' : String(Math.max(0, Math.min(13, Number(e.target.value) || 0))))}
-          />
-          <div className="text-center text-[11px] font-semibold text-slate-400 dark:text-slate-500">
-            {en ? 'Opponent' : 'الخصم'}: <span className="font-black text-slate-600 dark:text-slate-300">{opponentTricks}</span>
-          </div>
-        </div>
+        <ChipRow values={[7, 8, 9, 10, 11, 12, 13]} value={bidTricks} onPick={setBidTricks} tone="amber" />
       </div>
-    </>
+
+      {/* Tricks won */}
+      <div className="rounded-2xl border border-slate-200/70 bg-white p-3 shadow-sm dark:border-white/[0.06] dark:bg-white/[0.03]">
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-xs font-black text-slate-500 dark:text-slate-400">{en ? 'Tricks won by bidding team' : 'لمات صاحب الطلب'}</span>
+          <span dir="ltr" className="text-xs font-bold text-slate-400">
+            {en ? 'Opponent' : 'الخصم'}: <b className="text-slate-700 dark:text-slate-200">{won === null ? '–' : 13 - won}</b>
+          </span>
+        </div>
+        <ChipRow
+          values={Array.from({ length: 14 }, (_, k) => k)}
+          value={won}
+          onPick={(n) => setWonTricks(won === n ? '' : String(n))}
+          tone={made ? 'accent' : 'red'}
+        />
+      </div>
+
+      {/* Live result */}
+      {preview && preview.ok && (
+        <div className="grid grid-cols-2 gap-2.5">
+          {preview.deltas.map((d, i) => (
+            <div
+              key={i}
+              className={
+                'rounded-2xl px-3 py-2 text-center ' +
+                (d > 0 ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : d < 0 ? 'bg-red-500/10 text-red-500' : 'bg-slate-100 text-slate-400 dark:bg-white/[0.05]')
+              }
+            >
+              <div className="truncate text-[10px] font-bold opacity-70">{teams[i]}</div>
+              <div dir="ltr" className="text-xl font-black tabular-nums">{d > 0 ? `+${d}` : d}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -326,104 +325,68 @@ function Tarneeb400RoundForm({
   setTricks: (value: string[]) => void;
 }) {
   const minTotal = tarneeb400MinTotalBid(totals);
-  const bidTotal = bids.reduce((sum, bid) => sum + (Number(bid) || 0), 0);
+  const effBid = (i: number) => Math.max(tarneeb400MinBid(totals[i]), Number(bids[i]) || 0);
+  const bidTotal = players.reduce((sum, _, i) => sum + effBid(i), 0);
   const tricksTotal = tricks.reduce((sum, trick) => sum + (Number(trick) || 0), 0);
+  const tricksLeft = 13 - tricksTotal;
   const bidReady = bidTotal >= minTotal;
   const tricksReady = tricksTotal === 13;
+
+  const setAt = (arr: string[], i: number, v: string) => arr.map((x, k) => (k === i ? v : x));
 
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
-        <div className={'rounded-2xl border p-3 text-center ' + (bidReady ? 'border-[rgba(var(--accent),0.4)] bg-[rgba(var(--accent),0.1)]' : 'border-amber-500/40 bg-amber-500/10')}>
+        <div className={'rounded-2xl border p-3 text-center ' + (bidReady ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-amber-500/40 bg-amber-500/10')}>
           <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{en ? 'Bids' : 'الطلبات'}</div>
-          <div className="mt-1 text-xl font-extrabold text-slate-900 dark:text-white">{bidTotal}</div>
+          <div className="mt-0.5 text-xl font-black tabular-nums text-slate-900 dark:text-white">{bidTotal}</div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400">{en ? 'minimum' : 'الأقل'} {minTotal}</div>
         </div>
-        <div className={'rounded-2xl border p-3 text-center ' + (tricksReady ? 'border-[rgba(var(--accent),0.4)] bg-[rgba(var(--accent),0.1)]' : 'border-slate-300/70 dark:border-white/10')}>
-          <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{en ? 'Tricks' : 'اللمات'}</div>
-          <div className="mt-1 text-xl font-extrabold text-slate-900 dark:text-white">{tricksTotal}</div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400">/ 13</div>
+        <div className={'rounded-2xl border p-3 text-center ' + (tricksReady ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-slate-300/70 dark:border-white/10')}>
+          <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{en ? 'Tricks left' : 'اللمات المتبقية'}</div>
+          <div className="mt-0.5 text-xl font-black tabular-nums text-slate-900 dark:text-white">{tricksLeft}</div>
+          <div dir="ltr" className="text-[11px] text-slate-500 dark:text-slate-400">/ 13</div>
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10">
-        <div className="grid grid-cols-[1fr_5rem_5.5rem] gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-extrabold text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
-          <span>{en ? 'Player' : 'اللاعب'}</span>
-          <span className="text-center">{en ? 'Bid' : 'الطلب'}</span>
-          <span className="text-center">{en ? 'Tricks' : 'اللمات'}</span>
-        </div>
-        {players.map((player, i) => {
-          const minBid = tarneeb400MinBid(totals[i]);
-          const maxBid = 13;
-          const currentBid = Number(bids[i]) || minBid;
-          return (
-            <div key={player} className="grid grid-cols-[1fr_5rem_5.5rem] items-center gap-2 border-b border-slate-200 px-3 py-2.5 last:border-b-0 dark:border-white/10">
-              <div className="min-w-0">
-                <div className="truncate text-sm font-extrabold text-slate-800 dark:text-slate-100">{player}</div>
-                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                  {en ? 'Score' : 'النقاط'}: {totals[i] ?? 0}
+      {players.map((player, i) => {
+        const minBid = tarneeb400MinBid(totals[i]);
+        const cur = effBid(i);
+        const t = tricks[i] === '' ? null : Number(tricks[i]);
+        const made = t !== null && t >= cur;
+        return (
+          <div key={i} className="rounded-2xl border border-slate-200/70 bg-white p-3 shadow-sm dark:border-white/[0.06] dark:bg-white/[0.03]">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <PlayerAvatar name={player} size="sm" />
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-extrabold text-slate-800 dark:text-slate-100">{player}</div>
+                  <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{en ? 'Score' : 'النقاط'}: {totals[i] ?? 0}</div>
                 </div>
               </div>
-              {/* Bid Stepper */}
-              <div className="flex items-center justify-center gap-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (currentBid > minBid) {
-                      const next = [...bids];
-                      next[i] = String(currentBid - 1);
-                      setBids(next);
-                    }
-                  }}
-                  className={`flex h-9 w-7 items-center justify-center rounded-l-xl text-sm font-black transition-all active:scale-90 ${
-                    currentBid <= minBid
-                      ? 'bg-black/5 dark:bg-white/5 text-slate-300 dark:text-slate-600 cursor-not-allowed'
-                      : 'bg-black/10 dark:bg-white/10 text-slate-700 dark:text-white hover:bg-black/15 dark:hover:bg-white/15'
-                  }`}
-                  disabled={currentBid <= minBid}
-                >
-                  −
-                </button>
-                <div className="flex h-9 w-9 items-center justify-center bg-[rgba(var(--accent),0.15)] dark:bg-[rgba(var(--accent),0.2)] text-base font-black text-[rgb(var(--accent))] dark:text-[rgb(var(--accent-dark))] border-y border-[rgba(var(--accent),0.2)]">
-                  {currentBid}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (currentBid < maxBid) {
-                      const next = [...bids];
-                      next[i] = String(currentBid + 1);
-                      setBids(next);
-                    }
-                  }}
-                  className={`flex h-9 w-7 items-center justify-center rounded-r-xl text-sm font-black transition-all active:scale-90 ${
-                    currentBid >= maxBid
-                      ? 'bg-black/5 dark:bg-white/5 text-slate-300 dark:text-slate-600 cursor-not-allowed'
-                      : 'bg-black/10 dark:bg-white/10 text-slate-700 dark:text-white hover:bg-black/15 dark:hover:bg-white/15'
-                  }`}
-                  disabled={currentBid >= maxBid}
-                >
-                  +
-                </button>
-              </div>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={13}
-                className="input h-11 px-2 text-center text-base font-bold"
-                value={tricks[i]}
-                placeholder="0"
-                onChange={(e) => {
-                  const next = [...tricks];
-                  next[i] = e.target.value === '' ? '' : String(Math.max(0, Math.min(13, Number(e.target.value) || 0)));
-                  setTricks(next);
-                }}
-              />
+              <span dir="ltr" className="rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-black text-amber-600 dark:text-amber-400">
+                {en ? 'Bid' : 'طلب'} {cur}
+              </span>
             </div>
-          );
-        })}
-      </div>
+            <div className="mb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">{en ? 'Bid' : 'الطلب'}</div>
+            <ChipRow
+              values={Array.from({ length: 14 - minBid }, (_, k) => minBid + k)}
+              value={cur}
+              onPick={(n) => setBids(setAt(bids, i, String(n)))}
+              cols={7}
+              tone="amber"
+            />
+            <div className="mb-1 mt-2.5 text-[10px] font-black uppercase tracking-wider text-slate-400">{en ? 'Tricks won' : 'اللمات'}</div>
+            <ChipRow
+              values={Array.from({ length: 14 }, (_, k) => k)}
+              value={t}
+              onPick={(n) => setTricks(setAt(tricks, i, t === n ? '' : String(n)))}
+              isDisabled={(n) => n > (t ?? 0) + tricksLeft}
+              tone={made ? 'accent' : 'red'}
+            />
+          </div>
+        );
+      })}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { Layout } from '../../components/Layout';
 import { ManualFinishMatch } from '../../components/ManualFinishMatch';
 import { ScoreTable } from '../../components/ScoreTable';
 import { RoundSheet } from '../../components/RoundSheet';
+import { ChipRow } from '../../components/ChipRow';
 import { ShareButton } from '../../components/ShareButton';
 import { GameScoreHeader } from '../../components/GameScoreHeader';
 import { gameText } from '../../i18n';
@@ -438,27 +439,33 @@ function ComplexCountsForm({
                 <span className={`text-[11px] ${group.color}`}>♦</span>
                 {group.label}
               </label>
-              <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${
+              <span dir="ltr" className={`text-[11px] font-black px-2 py-0.5 rounded-full ${
                 isReady ? 'bg-[rgba(var(--accent),0.1)] text-[rgb(var(--accent))] dark:text-[rgb(var(--accent-dark))]' : 'bg-slate-100 dark:bg-white/5 text-slate-400'
               }`}>
                 {groupTotal} / {group.total}
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {players.map((p, i) => (
-                <div key={p} className="flex flex-col gap-1.5 rounded-[1.25rem] border border-slate-200/60 bg-slate-50/50 p-2.5 dark:border-white/[0.04] dark:bg-white/[0.02]">
-                  <div className="truncate text-center text-[10px] font-bold text-slate-500 dark:text-slate-400">{p}</div>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    className="w-full h-10 text-center text-base font-black placeholder:text-slate-300 dark:placeholder:text-slate-700 bg-white/70 dark:bg-[#1a1915]/60 border-2 border-slate-200/80 dark:border-white/5 rounded-xl outline-none focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10 dark:focus:ring-rose-500/20 transition-all duration-200"
-                    placeholder="0"
-                    value={group.values[i]}
-                    onChange={(e) => update(group.values, group.setter, i, e.target.value)}
-                  />
-                </div>
-              ))}
+            <div className="space-y-2">
+              {players.map((p, i) => {
+                const cur = group.values[i] === '' ? null : Number(group.values[i]);
+                const left = group.total - groupTotal;
+                return (
+                  <div key={p} className="rounded-2xl border border-slate-200/70 bg-white p-2.5 shadow-sm dark:border-white/[0.06] dark:bg-white/[0.03]">
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <span className="truncate text-xs font-extrabold text-slate-700 dark:text-slate-200">{p}</span>
+                      <span dir="ltr" className={`rounded-full px-2 py-0.5 text-xs font-black tabular-nums ${cur ? 'bg-rose-500/10 text-rose-500' : 'bg-slate-100 text-slate-400 dark:bg-white/[0.05]'}`}>{cur ?? 0}</span>
+                    </div>
+                    <ChipRow
+                      values={Array.from({ length: group.total + 1 }, (_, k) => k)}
+                      value={cur}
+                      onPick={(n) => update(group.values, group.setter, i, cur === n ? '' : String(n))}
+                      isDisabled={(n) => n > (cur ?? 0) + left}
+                      cols={group.total > 7 ? 7 : group.total + 1}
+                      tone="red"
+                    />
+                  </div>
+                );
+              })}
             </div>
           </div>
         );

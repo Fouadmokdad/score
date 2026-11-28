@@ -4,6 +4,7 @@ import { Layout } from '../components/Layout';
 import { useMatches } from '../store/matches';
 import { useSettings } from '../store/settings';
 import { PlayerAvatar } from '../components/PlayerAvatar';
+import { matchParticipants } from '../logic/results';
 import { EmptyState } from '../components/EmptyState';
 import { Crown, Medal, Trophy } from 'lucide-react';
 
@@ -16,36 +17,16 @@ interface PlayerCard {
 }
 
 function buildLeaderboard(matches: ReturnType<typeof useMatches.getState>['matches']): PlayerCard[] {
-  const finished = matches.filter((m) => m.finished && m.winnerIndex !== undefined);
+  const finished = matches.filter((m) => m.finished);
   const map = new Map<string, PlayerCard>();
 
   for (const m of finished) {
-    const playerNames: string[] = [];
-    const winnerSet = new Set<string>();
-
-    if ((m.kind === 'hand-partners' || m.kind === 'tarneeb' || m.kind === 'trix-partners' || m.kind === 'complex-partners') && m.config?.originalNames?.length >= 4) {
-      const oNames = m.config.originalNames as string[];
-      // teams: [0]+[2] vs [1]+[3]
-      playerNames.push(oNames[0], oNames[1], oNames[2], oNames[3]);
-      const winnerIs = m.winnerIndex!;
-      // winnerIndex 0 = team 0 = oNames[0] + oNames[2]
-      const winners = winnerIs === 0 ? [oNames[0], oNames[2]] : [oNames[1], oNames[3]];
-      winners.forEach((w) => winnerSet.add(w));
-    } else {
-      m.players.forEach((p, i) => {
-        const parts = p.split(/ و | & /);
-        parts.forEach((n) => {
-          const trimmed = n.trim();
-          playerNames.push(trimmed);
-          if (i === m.winnerIndex) winnerSet.add(trimmed);
-        });
-      });
-    }
-
-    playerNames.forEach((name) => {
+    const info = matchParticipants(m);
+    if (!info) continue;
+    info.names.forEach((name) => {
       const existing = map.get(name) ?? { name, matches: 0, wins: 0, losses: 0, winRate: 0 };
       existing.matches += 1;
-      if (winnerSet.has(name)) existing.wins += 1;
+      if (info.winners.has(name)) existing.wins += 1;
       else existing.losses += 1;
       map.set(name, existing);
     });

@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { Layout } from '../components/Layout';
 import { useMatches, computeTotals } from '../store/matches';
 import type { Match, GameKind } from '../types';
+import { matchParticipants } from '../logic/results';
 import { copy, gameText } from '../i18n';
 import { useSettings } from '../store/settings';
 import { PlayerAvatar } from '../components/PlayerAvatar';
@@ -21,6 +22,7 @@ import {
   TrendingUp,
   Award,
   ChevronDown,
+  Pencil,
 } from 'lucide-react';
 
 const GAME_FILTERS: ('all' | GameKind)[] = [
@@ -91,38 +93,10 @@ function buildStats(matches: Match[], gameFilter: 'all' | GameKind): PStat[] {
 
   const map = new Map<string, PStat>();
   for (const m of filtered) {
-    const totals = computeTotals(m);
-    const lower = m.kind === 'likha';
-    const best = lower ? Math.min(...totals) : Math.max(...totals);
-
-    const playerNames: string[] = [];
-    const playerScores: number[] = [];
-
-    const isPartners =
-      (m.kind === 'hand-partners' ||
-        m.kind === 'tarneeb' ||
-        m.kind === 'trix-partners' ||
-        m.kind === 'complex-partners') &&
-      m.config?.originalNames?.length >= 4;
-
-    if (isPartners) {
-      const oNames = m.config.originalNames as string[];
-      playerNames.push(oNames[0], oNames[1], oNames[2], oNames[3]);
-      playerScores.push(totals[0], totals[1], totals[0], totals[1]);
-    } else {
-      m.players.forEach((p, i) => {
-        const parts = p.split(/ و | & /);
-        parts.forEach((name) => {
-          playerNames.push(name.trim());
-          playerScores.push(totals[i]);
-        });
-      });
-    }
-
-    const winners: string[] = [];
-    playerNames.forEach((p, i) => {
-      if (playerScores[i] === best) winners.push(p);
-    });
+    const info = matchParticipants(m);
+    if (!info) continue;
+    const { names: playerNames, scores: playerScores, winners: winnerSet } = info;
+    const winners = playerNames.filter((n) => winnerSet.has(n));
 
     playerNames.forEach((p, i) => {
       const s = map.get(p) ?? {
@@ -140,7 +114,7 @@ function buildStats(matches: Match[], gameFilter: 'all' | GameKind): PStat[] {
       s.matches += 1;
       s.total += playerScores[i];
 
-      const won = playerScores[i] === best;
+      const won = winnerSet.has(p);
       if (won) s.wins += 1;
       else s.losses += 1;
 
@@ -247,28 +221,25 @@ function LeaderboardRow({
       {rankBadge}
       <PlayerAvatar name={stat.name} size="md" />
       <div className="flex-1 min-w-0">
-        <div className="font-bold text-sm text-slate-800 dark:text-white truncate flex items-center gap-1.5">
-          <span>{stat.name}</span>
-          <span className="text-[9px] font-black text-slate-400 bg-black/5 dark:bg-white/5 px-1.5 py-0.5 rounded uppercase tracking-wider">
-            Edit ✏️
-          </span>
+        <div className="flex items-center gap-1.5 truncate text-sm font-bold text-slate-800 dark:text-white">
+          <span className="truncate">{stat.name}</span>
+          <Pencil className="h-3 w-3 shrink-0 text-slate-300 dark:text-slate-600" />
         </div>
-        <div className="flex items-center gap-3 mt-0.5">
-          <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">{stat.wins}W</span>
-          <span className="text-[11px] font-semibold text-red-500">{stat.losses}L</span>
-          <span className="text-[11px] font-semibold text-slate-400">{stat.matches} {language === 'ar' ? 'مب' : 'G'}</span>
+        <div className="mt-1 flex items-center gap-1.5 text-[11px] font-black tabular-nums">
+          <span dir="ltr" className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-emerald-600 dark:text-emerald-400">{stat.wins}W</span>
+          <span dir="ltr" className="rounded-md bg-red-500/10 px-1.5 py-0.5 text-red-500">{stat.losses}L</span>
+          <span className="font-semibold text-slate-400">{stat.matches} {language === 'ar' ? 'مب' : 'G'}</span>
+        </div>
+        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/10">
+          <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-emerald-500" style={{ width: `${winRate}%` }} />
         </div>
         {(stat.nemesis || stat.bestPartner) && (
-          <div className="mt-1 flex flex-wrap gap-2">
-            {stat.nemesis && (
-              <span className="inline-flex items-center gap-1 rounded bg-red-50 dark:bg-red-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
-                😈 {language === 'ar' ? 'العدو:' : 'Nemesis:'} {stat.nemesis}
-              </span>
-            )}
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] font-semibold text-slate-400 dark:text-slate-500">
             {stat.bestPartner && (
-              <span className="inline-flex items-center gap-1 rounded bg-emerald-50 dark:bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                🤝 {language === 'ar' ? 'الشريك:' : 'Partner:'} {stat.bestPartner}
-              </span>
+              <span className="truncate">🤝 {language === 'ar' ? 'الشريك' : 'Partner'} <b className="text-slate-600 dark:text-slate-300">{stat.bestPartner}</b></span>
+            )}
+            {stat.nemesis && (
+              <span className="truncate">😈 {language === 'ar' ? 'العدو' : 'Nemesis'} <b className="text-slate-600 dark:text-slate-300">{stat.nemesis}</b></span>
             )}
           </div>
         )}

@@ -231,6 +231,106 @@ function MatchCard({ match, language, onDelete }: { match: Match; language: 'en'
   );
 }
 
+/* ─── Series Card (Likha best-of group) ─── */
+function SeriesCard({ games, language, onDelete }: { games: Match[]; language: 'en' | 'ar'; onDelete: (id: string) => void }) {
+  const en = language === 'en';
+  const confirm = useConfirm();
+  const [open, setOpen] = useState(false);
+  const ordered = [...games].sort((a, b) => a.createdAt - b.createdAt);
+  const first = ordered[0];
+  const series = first.config.series as { id: string; bestOf: number };
+  const need = Math.ceil(series.bestOf / 2);
+  const tally: [number, number] = [0, 0];
+  ordered.forEach((m) => {
+    const w = m.config?.winnerTeam;
+    if (w === 0 || w === 1) tally[w as 0 | 1] += 1;
+  });
+  const winner = tally[0] >= need ? 0 : tally[1] >= need ? 1 : null;
+  const team = (i: number) => `${en ? 'Team' : 'الفريق'} ${i === 0 ? 'A' : 'B'}`;
+  const names = (i: number) => (i === 0 ? [0, 1] : [2, 3]).map((k) => first.players[k]).join(en ? ' & ' : ' و ');
+  const dateStr = new Date(first.createdAt).toLocaleDateString(en ? 'en-US' : 'ar-SY-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
+
+  return (
+    <div className="overflow-hidden rounded-3xl border border-black/[0.04] bg-white/95 p-4 shadow-sm dark:border-white/5 dark:bg-[#1a1915]">
+      <div className={'mb-4 rounded-2xl bg-gradient-to-br p-3 text-white shadow-inner ' + GRADIENTS.likha}>
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <div className="text-lg font-black leading-tight">{en ? `Series · Best of ${series.bestOf}` : `بارتي · أفضل ${series.bestOf}`}</div>
+            <div className="mt-1 text-[10px] font-bold uppercase tracking-wider text-white/75">
+              {ordered.length} {en ? 'games' : 'ألعاب'} · {dateStr}
+            </div>
+          </div>
+          <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
+            {winner !== null ? (en ? 'Finished' : 'منتهي') : en ? 'In progress' : 'جارية'}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between px-1" dir="ltr">
+        {[0, 1].map((i) => (
+          <div key={i} className="flex flex-1 flex-col items-center">
+            <div className="flex items-center gap-1.5">
+              {winner === i && <Trophy className="h-4 w-4 text-amber-500" />}
+              <div className={'text-4xl font-black ' + (winner === i ? 'text-amber-500' : 'text-slate-800 dark:text-white')}>{tally[i]}</div>
+            </div>
+            <div className="mt-1 text-xs font-black text-slate-700 dark:text-slate-200">{team(i)}</div>
+            <div className="w-full truncate text-center text-[10px] font-bold text-slate-500 dark:text-slate-400">{names(i)}</div>
+          </div>
+        ))}
+      </div>
+
+      {open && (
+        <div className="mt-4 space-y-2">
+          {ordered.map((m, idx) => {
+            const tt = computeTotals(m);
+            const w = m.config?.winnerTeam;
+            return (
+              <Link
+                key={m.id}
+                to={`/match/${m.id}/likha`}
+                className="flex items-center justify-between rounded-2xl bg-black/[0.03] px-3 py-2.5 text-sm font-bold transition active:scale-[0.99] dark:bg-white/[0.05]"
+              >
+                <span className="text-slate-500">{en ? `Game ${idx + 1}` : `اللعبة ${idx + 1}`}</span>
+                <span dir="ltr" className="text-slate-800 dark:text-white">
+                  {tt[0] + tt[1]} – {tt[2] + tt[3]}
+                </span>
+                <span className={'rounded-full px-2.5 py-0.5 text-[11px] ' + (w === 0 || w === 1 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400')}>
+                  {w === 0 || w === 1 ? `${team(w)} ${en ? 'won' : 'فاز'}` : en ? 'Playing' : 'جارية'}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="mt-4 flex items-center justify-between">
+        <button
+          onClick={() => setOpen((o) => !o)}
+          className="rounded-full bg-black/[0.04] px-4 py-1.5 text-xs font-bold text-slate-700 transition active:scale-95 dark:bg-white/10 dark:text-white"
+        >
+          {open ? (en ? 'Hide games' : 'إخفاء الألعاب') : en ? 'Show games' : 'عرض الألعاب'}
+        </button>
+        <button
+          onClick={async () => {
+            const ok = await confirm({
+              title: en ? 'Delete series?' : 'حذف البارتي؟',
+              message: en ? 'All games in this series will be permanently removed.' : 'سيتم حذف كل ألعاب هالبارتي بشكل نهائي.',
+              confirmText: en ? 'Delete' : 'حذف',
+              cancelText: en ? 'Cancel' : 'إلغاء',
+              tone: 'danger',
+            });
+            if (ok) ordered.forEach((m) => onDelete(m.id));
+          }}
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-red-500/10 text-red-500 transition-all hover:bg-red-500 hover:text-white"
+          aria-label="Delete"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /* ─── Calendar Picker ─── */
 function CalendarPicker({
   selectedDate,
@@ -387,6 +487,27 @@ export default function History() {
     return list;
   }, [matches, selectedDate, showAll, statusFilter]);
 
+  // Group games of the same best-of series into one card.
+  const items = useMemo(() => {
+    const out: ({ type: 'series'; id: string; games: Match[] } | { type: 'match'; match: Match })[] = [];
+    const seen = new Map<string, { type: 'series'; id: string; games: Match[] }>();
+    for (const m of filtered) {
+      const sid = m.config?.series?.id as string | undefined;
+      if (!sid) {
+        out.push({ type: 'match', match: m });
+        continue;
+      }
+      let g = seen.get(sid);
+      if (!g) {
+        g = { type: 'series', id: sid, games: [] };
+        seen.set(sid, g);
+        out.push(g);
+      }
+      g.games.push(m);
+    }
+    return out;
+  }, [filtered]);
+
   const dateLabel = showAll
     ? (language === 'ar' ? 'كل الأيام' : 'All Days')
     : isSameDay(selectedDate, today)
@@ -465,9 +586,13 @@ export default function History() {
         />
       ) : (
         <div className="space-y-4 pb-4">
-          {filtered.map((m) => (
-            <MatchCard key={m.id} match={m} language={language} onDelete={deleteMatch} />
-          ))}
+          {items.map((it) =>
+            it.type === 'series' ? (
+              <SeriesCard key={it.id} games={it.games} language={language} onDelete={deleteMatch} />
+            ) : (
+              <MatchCard key={it.match.id} match={it.match} language={language} onDelete={deleteMatch} />
+            ),
+          )}
         </div>
       )}
 

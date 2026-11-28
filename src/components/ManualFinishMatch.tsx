@@ -45,10 +45,10 @@ export function ManualFinishMatch({ match, lowerIsBetter, winnerIndex }: Props) 
 
   return (
     <button
-      className="w-full mt-3 py-3 px-4 rounded-2xl border border-amber-500/25 bg-amber-500/5 hover:bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:border-amber-500/40 text-sm font-black transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2 shadow-sm"
+      className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold text-slate-400 transition hover:text-amber-500 active:scale-[0.98] dark:text-slate-500 dark:hover:text-amber-400"
       onClick={finish}
     >
-      <Flag className="h-4 w-4" /> {en ? 'End match manually' : 'إنهاء المباراة يدوياً'}
+      <Flag className="h-3.5 w-3.5" /> {en ? 'End match manually' : 'إنهاء المباراة يدوياً'}
     </button>
   );
 }

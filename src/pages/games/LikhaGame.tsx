@@ -6,7 +6,7 @@ import { PlayerAvatar } from '../../components/PlayerAvatar';
 import { ManualFinishMatch } from '../../components/ManualFinishMatch';
 import { useMatches, computeTotals } from '../../store/matches';
 import { calcLikhaRound, LIKHA_DEFAULT_TARGET, LIKHA_PER_HAND } from '../../logic/likha';
-import { Plus, Undo2, Flag, CalendarDays, Trophy, Target } from 'lucide-react';
+import { Plus, Undo2, Flag, CalendarDays, Trophy } from 'lucide-react';
 import { copy, gameText } from '../../i18n';
 import { useSettings } from '../../store/settings';
 import { RoundSheet } from '../../components/RoundSheet';
@@ -91,49 +91,48 @@ export default function LikhaGame() {
   return (
     <Layout back title={gameText[language].labels.likha} headerAction={<ShareButton targetId="score-table-capture" />}>
       <div id="score-table-capture" className="bg-[#f8fafc] dark:bg-[#1b1a17] -mx-1 px-1 pb-2">
-      {/* Hero card — players, scores, date */}
-      <div className="card mb-3 space-y-4">
-        {/* Individual player avatars */}
-        <div className="flex items-center justify-between gap-2">
+      {/* Hero card — players, totals, progress toward the limit */}
+      <div className="card mb-3 !p-4">
+        <div className="grid grid-cols-4 gap-2">
           {match.players.map((p, i) => {
             const isBest = totals[i] === Math.min(...totals) && match.rounds.length > 0;
+            const ratio = Math.min(1, totals[i] / target);
+            const left = Math.max(0, target - totals[i]);
+            const danger = ratio >= 0.9;
+            const warn = ratio >= 0.7;
+            const bar = danger ? 'bg-red-500' : warn ? 'bg-amber-400' : 'bg-emerald-500';
             return (
-              <div key={i} className="flex flex-1 flex-col items-center gap-1">
-                <PlayerAvatar name={p} size="lg" />
-                <span className="max-w-full truncate text-xs font-semibold text-slate-600 dark:text-slate-300">
-                  {p}
-                </span>
-                <div
-                  className={
-                    'mt-1 w-full max-w-[4.5rem] rounded-xl border-2 py-1.5 text-center text-sm font-extrabold transition ' +
-                    (isBest
-                      ? 'border-[rgb(var(--accent))] bg-[rgba(var(--accent),0.1)] text-[rgb(var(--accent))] dark:text-[rgb(var(--accent-dark))]'
-                      : 'border-slate-300/60 text-slate-700 dark:border-white/10 dark:text-slate-200')
-                  }
+              <div key={i} className="flex min-w-0 flex-col items-center">
+                <div className="relative">
+                  <PlayerAvatar name={p} size="md" />
+                  {isBest && (
+                    <span className="absolute -top-2 -end-1 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-white shadow ring-2 ring-white dark:ring-[#1b1a17]">
+                      <Trophy className="h-3 w-3" />
+                    </span>
+                  )}
+                </div>
+                <span className="mt-1.5 w-full truncate text-center text-[11px] font-bold text-slate-500 dark:text-slate-400">{p}</span>
+                <span
+                  className={'mt-0.5 text-3xl font-black leading-none tabular-nums ' +
+                    (danger ? 'text-red-500' : isBest ? 'text-[rgb(var(--accent))] dark:text-[rgb(var(--accent-dark))]' : 'text-slate-900 dark:text-white')}
                 >
                   {totals[i]}
+                </span>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/10">
+                  <div className={'h-full rounded-full transition-all duration-500 ' + bar} style={{ width: `${Math.max(4, ratio * 100)}%` }} />
                 </div>
-                {/* Distance to target */}
-                <div className="mt-2 flex min-w-[4.5rem] items-center justify-center gap-1.5 rounded-full bg-slate-100/90 px-2.5 py-1 text-xs font-extrabold text-slate-500 shadow-sm dark:bg-white/7 dark:text-slate-400">
-                  <Target className="h-4 w-4 text-red-400" />
-                  <span className={totals[i] >= target ? 'text-red-600 dark:text-red-400' : ''}>
-                    {Math.max(0, target - totals[i])}
-                  </span>
-                </div>
+                <span className={'mt-1 text-[10px] font-extrabold tabular-nums ' + (danger ? 'text-red-500' : 'text-slate-400 dark:text-slate-500')}>
+                  {left > 0 ? (en ? `${left} left` : `باقي ${left}`) : (en ? 'Limit' : 'الحد')}
+                </span>
               </div>
             );
           })}
         </div>
 
-        {/* Match date */}
-        <div className="flex items-center justify-end gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-          <CalendarDays className="h-3.5 w-3.5" />
-          <span>{dateStr}، {timeStr}</span>
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5 text-[11px] font-semibold text-slate-400 dark:border-white/[0.06] dark:text-slate-500">
+          <span>{en ? 'Winner: lowest score' : 'الفائز: الأقل نقاطاً'} · {en ? `Limit ${target}` : `الحد ${target}`}</span>
+          <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" />{dateStr}، {timeStr}</span>
         </div>
-      </div>
-
-      <div className="mb-3 text-center text-xs text-slate-500">
-        {en ? 'Winner: lowest score' : 'الفائز: الأقل نقاطاً'}
       </div>
 
       <ScoreTable match={match} lowerIsBetter editTotalRequired={LIKHA_PER_HAND} />
@@ -141,9 +140,19 @@ export default function LikhaGame() {
       {!matchOver && <ManualFinishMatch match={match} lowerIsBetter />}
 
       {!matchOver && !showRoundForm && (
-        <button className="btn-primary mt-4 w-full py-4 text-lg" onClick={() => setShowRoundForm(true)}>
-          <Plus className="h-4 w-4" /> {en ? 'New round' : 'جولة جديدة'}
-        </button>
+        <>
+          <div className="h-20" />
+          <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.4rem+env(safe-area-inset-bottom))] z-30 px-4">
+            <div className="mx-auto max-w-5xl">
+              <button
+                className="btn-primary pointer-events-auto w-full rounded-2xl py-4 text-base font-black shadow-xl shadow-black/25"
+                onClick={() => setShowRoundForm(true)}
+              >
+                <Plus className="h-5 w-5 stroke-[3]" /> {en ? 'New round' : 'جولة جديدة'}
+              </button>
+            </div>
+          </div>
+        </>
       )}
 
       <RoundSheet open={!matchOver && showRoundForm} onClose={closeForm} title={en ? 'New Round' : 'جولة جديدة'} badge={gameText[language].labels.likha} accent="from-violet-500 via-purple-400 to-pink-500">

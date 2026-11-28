@@ -8,7 +8,6 @@ import { computeTotals, useMatches } from '../store/matches';
 import { copy } from '../i18n';
 import { useSettings } from '../store/settings';
 import { PlayerAvatar } from './PlayerAvatar';
-import { MatchChart } from './MatchChart';
 import { countHandWins } from '../logic/hand';
 import { playHaptic } from '../utils/haptics';
 import { useConfirm } from './ConfirmDialog';
@@ -104,7 +103,6 @@ export function ScoreTable({ match, names, lowerIsBetter, editTotalRequired }: P
 
   return (
     <div className="w-full max-w-full p-0">
-      <MatchChart match={match} />
       
       {/* Table Container */}
       <div className="overflow-hidden rounded-[1.5rem] border border-black/[0.05] bg-white/95 shadow-[0_4px_24px_rgb(15,23,42,0.03)] dark:border-white/[0.06] dark:bg-[#201f1b] hide-on-share mt-3">

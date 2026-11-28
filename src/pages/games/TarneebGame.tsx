@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { useState } from 'react';
-import { Flag, Plus, Trophy } from 'lucide-react';
+import { Flag, Plus, Trophy, Pencil, Hand } from 'lucide-react';
 import { Layout } from '../../components/Layout';
 import { ManualFinishMatch } from '../../components/ManualFinishMatch';
 import { ScoreTable } from '../../components/ScoreTable';
@@ -30,7 +30,7 @@ type Variant = 'regular' | '400';
 export default function TarneebGame({ variant }: { variant: Variant }) {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { getMatch, addRound } = useMatches();
+  const { getMatch, addRound, updateMatchConfig } = useMatches();
   const sf = useSeriesFlow();
   const { language } = useSettings();
   const t = copy[language];
@@ -47,6 +47,8 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
 
   const [bids, setBids] = useState<string[]>(['2', '2', '2', '2']);
   const [tricks, setTricks] = useState<string[]>(['', '', '', '']);
+  // 400 is entered in two steps: bids before the hand, tricks after it
+  const [phase, setPhase] = useState<'bids' | 'tricks'>('bids');
 
   if (!match) {
     return (
@@ -61,6 +63,33 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
   const winnerIndex = variant === '400' ? getTarneeb400Winner(totals) : totals.findIndex((total) => total >= target);
   const matchOver = winnerIndex !== -1;
   const sv = sf.view(match, match.players, matchOver ? winnerIndex : undefined);
+
+  const pendingBids = variant === '400' ? (match.config?.pendingBids as number[] | undefined) : undefined;
+
+  const openBids = (prefill?: number[]) => {
+    setBids(prefill ? prefill.map(String) : ['', '', '', '']);
+    setTricks(['', '', '', '']);
+    setPhase('bids');
+    setError('');
+    setShowRoundForm(true);
+  };
+  const openTricks = () => {
+    if (!pendingBids) return;
+    setBids(pendingBids.map(String));
+    setTricks(['', '', '', '']);
+    setPhase('tricks');
+    setError('');
+    setShowRoundForm(true);
+  };
+  const confirmBids = () => {
+    const eff = bids.map((bid, i) => Math.max(tarneeb400MinBid(totals[i]), Number(bid) || 0));
+    const total = eff.reduce((a, b) => a + b, 0);
+    const minTotal = tarneeb400MinTotalBid(totals);
+    if (total < minTotal) return setError(en ? `Total bids must be at least ${minTotal} (now ${total})` : `مجموع الطلبات لازم يكون ${minTotal} أو أكثر (هلق ${total})`);
+    setError('');
+    updateMatchConfig(match.id, { pendingBids: eff });
+    setShowRoundForm(false);
+  };
 
   // Every new round starts empty.
   const openRoundForm = () => {
@@ -99,6 +128,7 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
     if (!r.ok) return setError(r.error);
     setError('');
     addRound(match.id, { deltas: r.deltas, meta: { contractLabel: r.contractLabel, bids: parsedBids, tricks: parsedTricks } });
+    updateMatchConfig(match.id, { pendingBids: undefined });
     setTricks(['', '', '', '']);
     setShowRoundForm(false);
   };
@@ -127,13 +157,53 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
 
       {!matchOver && <ManualFinishMatch match={match} onFinish={sv.series ? sv.finishGame : undefined} />}
 
-      {!matchOver && !showRoundForm && (
-        <button className="btn-primary mt-4 w-full py-4 text-lg" onClick={openRoundForm}>
-          <Plus className="h-4 w-4" /> {en ? 'New round' : 'جولة جديدة'}
+      {/* 400: the hand being played, with everyone's bid */}
+      {!matchOver && pendingBids && (
+        <div className="card mt-4 !p-3">
+          <div className="mb-2.5 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-500" />
+              </span>
+              <span className="text-sm font-black text-slate-800 dark:text-white">
+                {en ? `Round ${match.rounds.length + 1} · in play` : `الجولة ${match.rounds.length + 1} · عم تنلعب`}
+              </span>
+            </div>
+            <span dir="ltr" className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-black text-amber-600 dark:text-amber-400">
+              {en ? 'Bids' : 'الطلبات'} {pendingBids.reduce((a, b) => a + b, 0)}
+            </span>
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            {match.players.map((p, i) => (
+              <div key={i} className="flex min-w-0 flex-col items-center gap-1 rounded-2xl bg-black/[0.03] py-2 dark:bg-white/[0.04]">
+                <PlayerAvatar name={p} size="sm" />
+                <span className="w-full truncate px-1 text-center text-[10px] font-bold text-slate-500 dark:text-slate-400">{p}</span>
+                <span className="text-xl font-black leading-none text-amber-500 tabular-nums">{pendingBids[i]}</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
+            <button className="btn-primary py-3.5 text-base" onClick={openTricks}>
+              <Hand className="h-4 w-4" /> {en ? 'Enter tricks' : 'خلصت؟ حطّ اللمّات'}
+            </button>
+            <button
+              className="flex items-center gap-1.5 rounded-2xl border border-black/[0.08] px-3.5 text-sm font-bold text-slate-500 dark:border-white/10 dark:text-slate-300"
+              onClick={() => openBids(pendingBids)}
+            >
+              <Pencil className="h-4 w-4" /> {en ? 'Bids' : 'الطلبات'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!matchOver && !showRoundForm && !pendingBids && (
+        <button className="btn-primary mt-4 w-full py-4 text-lg" onClick={variant === '400' ? () => openBids() : openRoundForm}>
+          <Plus className="h-4 w-4" /> {variant === '400' ? (en ? 'New round · bids' : 'جولة جديدة · الطلبات') : en ? 'New round' : 'جولة جديدة'}
         </button>
       )}
 
-      <RoundSheet open={!matchOver && showRoundForm} onClose={() => { setShowRoundForm(false); setError(''); }} title={en ? 'New Round' : 'جولة جديدة'} badge={(variant === '400' ? gameText[language].labels['tarneeb-400'] : gameText[language].labels.tarneeb)} accent="from-amber-500 via-orange-400 to-rose-500">
+      <RoundSheet open={!matchOver && showRoundForm} onClose={() => { setShowRoundForm(false); setError(''); }} title={variant === '400' ? (phase === 'bids' ? (en ? 'Round bids' : 'طلبات الجولة') : en ? 'Tricks taken' : 'قدّيش أكل كل واحد؟') : en ? 'New Round' : 'جولة جديدة'} badge={(variant === '400' ? gameText[language].labels['tarneeb-400'] : gameText[language].labels.tarneeb)} accent="from-amber-500 via-orange-400 to-rose-500">
         <div>
           <div className="space-y-5 pb-1">
 
@@ -159,6 +229,7 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
                 setBids={setBids}
                 tricks={tricks}
                 setTricks={setTricks}
+                phase={phase}
               />
             )}
 
@@ -173,10 +244,10 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
               <button
                 type="button"
                 className="btn-primary w-full py-4 rounded-2xl text-[15px] font-black flex items-center justify-center gap-2"
-                onClick={variant === 'regular' ? submitRegular : submit400}
+                onClick={variant === 'regular' ? submitRegular : phase === 'bids' ? confirmBids : submit400}
               >
                 <Plus className="h-5 w-5 stroke-[3]" />
-                {en ? 'Save Round' : 'حفظ الجولة'}
+                {variant === '400' && phase === 'bids' ? (en ? 'Confirm bids · start playing' : 'تأكيد الطلبات · يلا العبوا') : en ? 'Save Round' : 'حفظ الجولة'}
               </button>
             </div>
           </div>
@@ -329,7 +400,9 @@ function Tarneeb400RoundForm({
   setBids,
   tricks,
   setTricks,
+  phase,
 }: {
+  phase: 'bids' | 'tricks';
   en: boolean;
   players: string[];
   totals: number[];
@@ -350,17 +423,17 @@ function Tarneeb400RoundForm({
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2">
+      <div className={'grid gap-2 ' + (phase === 'bids' ? 'grid-cols-1' : 'grid-cols-2')}>
         <div className={'rounded-2xl border p-3 text-center ' + (bidReady ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-amber-500/40 bg-amber-500/10')}>
           <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{en ? 'Bids' : 'الطلبات'}</div>
           <div className="mt-0.5 text-xl font-black tabular-nums text-slate-900 dark:text-white">{bidTotal}</div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400">{en ? 'minimum' : 'الأقل'} {minTotal}</div>
         </div>
-        <div className={'rounded-2xl border p-3 text-center ' + (tricksReady ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-slate-300/70 dark:border-white/10')}>
+        {phase === 'tricks' && <div className={'rounded-2xl border p-3 text-center ' + (tricksReady ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-slate-300/70 dark:border-white/10')}>
           <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{en ? 'Tricks left' : 'اللمات المتبقية'}</div>
           <div className="mt-0.5 text-xl font-black tabular-nums text-slate-900 dark:text-white">{tricksLeft}</div>
           <div dir="ltr" className="text-[11px] text-slate-500 dark:text-slate-400">/ 13</div>
-        </div>
+        </div>}
       </div>
 
       {players.map((player, i) => {
@@ -382,22 +455,30 @@ function Tarneeb400RoundForm({
                 {en ? 'Bid' : 'طلب'} {cur}
               </span>
             </div>
-            <div className="mb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">{en ? 'Bid' : 'الطلب'}</div>
-            <ChipRow
-              values={Array.from({ length: 14 - minBid }, (_, k) => minBid + k)}
-              value={cur}
-              onPick={(n) => setBids(setAt(bids, i, String(n)))}
-              cols={7}
-              tone="amber"
-            />
-            <div className="mb-1 mt-2.5 text-[10px] font-black uppercase tracking-wider text-slate-400">{en ? 'Tricks won' : 'اللمات'}</div>
-            <ChipRow
-              values={Array.from({ length: 14 }, (_, k) => k)}
-              value={t}
-              onPick={(n) => setTricks(setAt(tricks, i, t === n ? '' : String(n)))}
-              isDisabled={(n) => n > (t ?? 0) + tricksLeft}
-              tone={made ? 'accent' : 'red'}
-            />
+            {phase === 'bids' ? (
+              <ChipRow
+                values={Array.from({ length: 14 - minBid }, (_, k) => minBid + k)}
+                value={cur}
+                onPick={(n) => setBids(setAt(bids, i, String(n)))}
+                cols={7}
+                tone="amber"
+              />
+            ) : (
+              <>
+                <ChipRow
+                  values={Array.from({ length: 14 }, (_, k) => k)}
+                  value={t}
+                  onPick={(n) => setTricks(setAt(tricks, i, t === n ? '' : String(n)))}
+                  isDisabled={(n) => n > (t ?? 0) + tricksLeft}
+                  tone={made ? 'accent' : 'red'}
+                />
+                {t !== null && (
+                  <div className={'mt-2 text-center text-xs font-black ' + (made ? 'text-emerald-500' : 'text-rose-500')}>
+                    {made ? (en ? 'Made it ✓' : 'جاب طلبه ✓') : en ? 'Fell short' : 'ما جاب طلبه'}
+                  </div>
+                )}
+              </>
+            )}
           </div>
         );
       })}

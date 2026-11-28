@@ -17,7 +17,7 @@ import {
   isHandMatchOver,
   type HandKind,
 } from '../../logic/hand';
-import { Plus, Undo2, Flag, Trophy } from 'lucide-react';
+import { Plus, Undo2, Flag, Trophy, CalendarDays } from 'lucide-react';
 import { copy, gameText } from '../../i18n';
 import { useSettings } from '../../store/settings';
 import { RoundSheet } from '../../components/RoundSheet';
@@ -135,6 +135,11 @@ export default function HandGame({ variant }: Props) {
   // Team grouping for partners: Team 1 = indices 0,2 — Team 2 = indices 1,3
 
   // Format match date + time
+  const matchDate = new Date(match.createdAt);
+  const dateStr = en
+    ? matchDate.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })
+    : matchDate.toLocaleDateString('ar-SY-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
+  const timeStr = matchDate.toLocaleTimeString(en ? 'en-US' : 'ar-SY-u-nu-latn', { hour: 'numeric', minute: '2-digit', hour12: true });
 
   return (
     <Layout back title={title} headerAction={<ShareButton targetId="score-table-capture" />}>
@@ -261,10 +266,14 @@ export default function HandGame({ variant }: Props) {
           );
         })()}
 
-        {/* Round counter */}
+        {/* Match date */}
         <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
           <div className="font-semibold">
             {en ? 'Rounds: ' : 'الجولات: '} {match.rounds.length} / {HAND_MAX_ROUNDS}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <CalendarDays className="h-3.5 w-3.5" />
+            <span>{dateStr}، {timeStr}</span>
           </div>
         </div>
       </div>

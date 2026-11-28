@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { Layout } from '../components/Layout';
 import { type GameKind } from '../types';
 import { useMatches, computeTotals } from '../store/matches';
-import { Spade, Users, Layers, Crown, Heart, Trash2, ChevronLeft, Gem, Play, History as HistoryIcon, Trophy } from 'lucide-react';
+import { Spade, User, Users, Layers, Crown, Heart, Trash2, ChevronLeft, Gem, Play, History as HistoryIcon, Trophy } from 'lucide-react';
 import { copy, gameText } from '../i18n';
 import { useSettings } from '../store/settings';
 import { PlayerAvatar } from '../components/PlayerAvatar';
@@ -40,38 +40,26 @@ const GRADIENTS: Record<GameKind, string> = {
   'tarneeb-400': 'from-[#0891b2] to-[#16a34a]',
 };
 
-const GAMES: GameKind[] = ['likha', 'hand-solo', 'hand-partners', 'trix-solo', 'trix-partners', 'complex-solo', 'complex-partners', 'tarneeb', 'tarneeb-400'];
+interface GameMode { kind: GameKind; ar: string; en: string; hintAr: string; hintEn: string; icon: React.ReactNode }
+interface GameFamily { id: string; ar: string; en: string; image: string; modes: GameMode[] }
 
-const GAME_IMAGES: Partial<Record<GameKind, string>> = {
-  likha: 'games/likha.png',
-  'hand-solo': 'games/hand.png',
-  'hand-partners': 'games/hand-partners.png',
-  'trix-solo': 'games/trix.png',
-  'trix-partners': 'games/trix.png',
-  'complex-solo': 'games/trix-complex.png',
-  'complex-partners': 'games/trix-complex.png',
-  tarneeb: 'games/tarneeb-400.png',
-  'tarneeb-400': 'games/tarneeb-400.png',
-};
+const SOLO = (kind: GameKind): GameMode => ({ kind, ar: 'فردي', en: 'Solo', hintAr: 'كل واحد لحالو', hintEn: 'Every player alone', icon: <User className="h-5 w-5" /> });
+const PARTNERS = (kind: GameKind): GameMode => ({ kind, ar: 'شراكة', en: 'Partners', hintAr: 'فريقين 2 ضد 2', hintEn: 'Two teams, 2 vs 2', icon: <Users className="h-5 w-5" /> });
 
-function GameArt({ game, label }: { game: GameKind; label: string }) {
-  const [failed, setFailed] = useState(false);
-  const image = GAME_IMAGES[game];
-
-  if (!image || failed) {
-    return <>{ICONS[game]}</>;
-  }
-
-  return (
-    <img
-      src={image}
-      alt=""
-      aria-label={label}
-      className="h-full w-full object-cover"
-      onError={() => setFailed(true)}
-    />
-  );
-}
+/** One card per game; games with more than one mode ask which one on tap. */
+const FAMILIES: GameFamily[] = [
+  { id: 'likha', ar: 'ليخة', en: 'Likha', image: 'games/likha.png', modes: [{ kind: 'likha', ar: 'ليخة', en: 'Likha', hintAr: '', hintEn: '', icon: <Spade className="h-5 w-5" /> }] },
+  { id: 'trix', ar: 'تركس', en: 'Trix', image: 'games/trix.png', modes: [SOLO('trix-solo'), PARTNERS('trix-partners')] },
+  { id: 'complex', ar: 'كومبلكس', en: 'Complex', image: 'games/trix-complex.png', modes: [SOLO('complex-solo'), PARTNERS('complex-partners')] },
+  { id: 'hand', ar: 'هند', en: 'Hand', image: 'games/hand.png', modes: [SOLO('hand-solo'), PARTNERS('hand-partners')] },
+  {
+    id: 'tarneeb', ar: 'طرنيب', en: 'Tarneeb', image: 'games/tarneeb-400.png',
+    modes: [
+      { kind: 'tarneeb', ar: 'عادي', en: 'Regular', hintAr: 'لـ 41 نقطة', hintEn: 'Up to 41', icon: <Gem className="h-5 w-5" /> },
+      { kind: 'tarneeb-400', ar: '400', en: '400', hintAr: 'طرنيب 400', hintEn: 'Tarneeb 400', icon: <Crown className="h-5 w-5" /> },
+    ],
+  },
+];
 
 export default function Home() {
   const navigate = useNavigate();
@@ -80,6 +68,7 @@ export default function Home() {
   const confirm = useConfirm();
   const t = copy[language];
   const en = language === 'en';
+  const [chooser, setChooser] = useState<GameFamily | null>(null);
   const ongoing = matches.filter((m) => !m.finished).slice(0, 5);
   const recent = matches.filter((m) => m.finished).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 3);
   const finishedCount = matches.filter((m) => m.finished).length;
@@ -214,25 +203,71 @@ export default function Home() {
       <section className="mb-6">
         {sectionTitle(en ? 'Start a new game' : 'ابدأ لعبة جديدة')}
         <div className="grid grid-cols-2 gap-2.5">
-          {GAMES.map((g, i) => (
+          {FAMILIES.map((f, i) => (
             <motion.button
-              key={g}
+              key={f.id}
               type="button"
-              onClick={() => navigate(`/new/${g}`)}
+              onClick={() => (f.modes.length === 1 ? navigate(`/new/${f.modes[0].kind}`) : setChooser(f))}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.03, duration: 0.25 }}
-              whileTap={{ scale: 0.96 }}
-              className={'relative flex h-[92px] flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br p-3 text-start text-white shadow-md ' + GRADIENTS[g]}
+              transition={{ delay: i * 0.04, duration: 0.25 }}
+              whileTap={{ scale: 0.97 }}
+              className={
+                'group relative overflow-hidden rounded-[1.35rem] text-start shadow-lg ring-1 ring-white/10 ' +
+                (i === FAMILIES.length - 1 && FAMILIES.length % 2 === 1 ? 'col-span-2 aspect-[2.4/1]' : 'aspect-[1.45/1]')
+              }
             >
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-white/10" />
-              <div className="relative flex h-[52px] w-[52px] items-center justify-center self-end overflow-hidden rounded-xl bg-white/15 shadow-lg ring-1 ring-white/30">
-                <GameArt game={g} label={gameText[language].labels[g]} />
+              <img src={f.image} alt="" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-active:scale-105" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3">
+                <span className="text-lg font-black leading-none text-white drop-shadow-md">{en ? f.en : f.ar}</span>
+                {f.modes.length > 1 && (
+                  <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-extrabold text-white backdrop-blur-sm">
+                    {f.modes.map((m) => (en ? m.en : m.ar)).join(' · ')}
+                  </span>
+                )}
               </div>
-              <span className="relative -mt-7 max-w-[70%] text-[15px] font-black leading-tight drop-shadow">{gameText[language].labels[g]}</span>
             </motion.button>
           ))}
         </div>
+
+        {/* Mode chooser (solo / partners, regular / 400) */}
+        {chooser && (
+          <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/55 px-3 pb-4 backdrop-blur-sm" onClick={() => setChooser(null)}>
+            <motion.div
+              initial={{ y: 40, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ duration: 0.22 }}
+              className="sheet-panel w-full max-w-md overflow-hidden rounded-[1.75rem] bg-white shadow-2xl dark:bg-[#1c1b18]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="relative h-28">
+                <img src={chooser.image} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-black/10" />
+                <div className="absolute bottom-3 start-4 text-2xl font-black text-white drop-shadow">{en ? chooser.en : chooser.ar}</div>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 p-3">
+                {chooser.modes.map((m) => (
+                  <button
+                    key={m.kind}
+                    type="button"
+                    onClick={() => { setChooser(null); navigate(`/new/${m.kind}`); }}
+                    className="flex flex-col items-center gap-2 rounded-2xl border border-black/[0.06] bg-black/[0.03] px-2 py-4 transition active:scale-95 dark:border-white/[0.08] dark:bg-white/[0.04]"
+                  >
+                    <span className="flex h-11 w-11 items-center justify-center rounded-full text-white" style={{ background: 'var(--accent-swatch)' }}>
+                      {m.icon}
+                    </span>
+                    <span className="text-base font-black text-slate-800 dark:text-white">{en ? m.en : m.ar}</span>
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{en ? m.hintEn : m.hintAr}</span>
+                  </button>
+                ))}
+              </div>
+              <button className="w-full pb-4 pt-1 text-sm font-bold text-slate-400" onClick={() => setChooser(null)}>
+                {en ? 'Cancel' : 'إلغاء'}
+              </button>
+            </motion.div>
+          </div>
+        )}
       </section>
 
       {/* Recently finished */}

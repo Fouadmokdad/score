@@ -14,6 +14,7 @@ import {
   Award,
   Volume2,
   VolumeX,
+  RefreshCw,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -40,6 +41,7 @@ export function Layout({ children, title, back, headerAction }: LayoutProps) {
   const t = copy[language];
   const en = language === 'en';
   const [showHeaderMenu, setShowHeaderMenu] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -69,6 +71,25 @@ export function Layout({ children, title, back, headerAction }: LayoutProps) {
     };
   }, [showHeaderMenu]);
 
+  // Clears the offline cache and reloads, so the newest version of the app is loaded.
+  const refreshApp = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    } catch {
+      // reload anyway
+    }
+    window.location.reload();
+  };
+
   const isActive = (p: string) => location.pathname === p;
   const closeMenu = () => setShowHeaderMenu(false);
   const tabs = ['/', '/history', '/leaderboard', '/trophies', '/stats'];
@@ -89,7 +110,7 @@ export function Layout({ children, title, back, headerAction }: LayoutProps) {
   return (
     <div className="app-shell min-h-full flex flex-col">
       <header className="sticky top-0 z-40 border-b border-black/[0.04] bg-white/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl dark:border-white/5 dark:bg-[#171715]/95">
-        <div className="mx-auto grid max-w-5xl grid-cols-[3.25rem_minmax(0,1fr)_3.25rem] items-center gap-2 px-3 py-2.5 sm:px-4 sm:py-3">
+        <div className="mx-auto grid max-w-5xl grid-cols-[5.5rem_minmax(0,1fr)_5.5rem] items-center gap-2 px-3 py-2.5 sm:px-4 sm:py-3">
           <div ref={menuRef} className="relative flex justify-start">
             <button
               onClick={() => setShowHeaderMenu((value) => !value)}
@@ -158,7 +179,15 @@ export function Layout({ children, title, back, headerAction }: LayoutProps) {
               {title ?? t.appName}
             </h1>
           </div>
-          <div className="flex justify-end">
+          <div className="flex items-center justify-end gap-0.5">
+            <button
+              onClick={refreshApp}
+              className="btn-ghost px-2 py-2"
+              aria-label={en ? 'Refresh app' : 'تحديث التطبيق'}
+              title={en ? 'Refresh app' : 'تحديث التطبيق'}
+            >
+              <RefreshCw className={'h-5 w-5 ' + (refreshing ? 'animate-spin' : '')} />
+            </button>
             {back && (
               <button onClick={() => navigate(-1)} className="btn-ghost px-2 py-2" aria-label={t.back}>
                 {language === 'ar' ? <ArrowRight className="h-6 w-6" /> : <ArrowLeft className="h-6 w-6" />}

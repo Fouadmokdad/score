@@ -59,7 +59,7 @@ export function RoundSheet({ open, onClose, title, badge, accent = 'from-amber-4
           <motion.div
             role="dialog"
             aria-modal="true"
-            className="relative flex w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-[#f8fafc] shadow-[0_-20px_60px_-15px_rgba(15,23,42,0.35)] dark:bg-[#1b1a17] sm:rounded-[28px]"
+            className="sheet-panel relative flex w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-[#f8fafc] shadow-[0_-20px_60px_-15px_rgba(15,23,42,0.35)] dark:bg-[#1b1a17] sm:rounded-[28px]"
             style={{ maxHeight: '92dvh' }}
             initial={{ y: '100%' }}
             animate={{ y: 0 }}

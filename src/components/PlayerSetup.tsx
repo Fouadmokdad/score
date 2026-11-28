@@ -57,11 +57,11 @@ export function PlayerSetup({ count, initial, labels, onSubmit, submitLabel, ext
   const renderPlayerRow = (index: number) => {
     const isActive = activeSlot === index;
     return (
-      <div key={index} className="space-y-2">
+      <div key={index} className="space-y-1.5">
         {/* Player row */}
         <div
           className={
-            'flex items-center gap-3 rounded-2xl border px-3 py-2.5 transition-all duration-300 cursor-pointer ' +
+            'flex items-center gap-2.5 rounded-2xl border px-2.5 py-1.5 transition-all duration-300 cursor-pointer ' +
             (isActive
               ? 'border-[rgb(var(--accent))] bg-[rgba(var(--accent),0.08)] shadow-[0_0_15px_rgba(var(--accent),0.12)] ring-1 ring-[rgb(var(--accent))] dark:bg-[rgba(var(--accent),0.04)] dark:shadow-[0_0_20px_rgba(var(--accent),0.08)]'
               : 'border-black/[0.05] bg-white/90 dark:border-white/[0.05] dark:bg-white/[0.02] hover:bg-black/[0.02] dark:hover:bg-white/[0.03] hover:border-black/[0.08] dark:hover:border-white/[0.08]')
@@ -72,7 +72,7 @@ export function PlayerSetup({ count, initial, labels, onSubmit, submitLabel, ext
           <button
             type="button"
             className={
-              'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-all duration-300 active:scale-95 ' +
+              'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all duration-300 active:scale-95 ' +
               (isActive
                 ? 'border-[rgb(var(--accent))] bg-[rgba(var(--accent),0.12)] text-[rgb(var(--accent))] shadow-[0_2px_8px_rgba(var(--accent),0.08)]'
                 : 'border-black/[0.06] bg-white/80 text-slate-500 hover:border-[rgb(var(--accent))] hover:text-[rgb(var(--accent))] hover:bg-[rgba(var(--accent),0.05)] dark:border-white/[0.08] dark:bg-white/[0.01] dark:text-slate-500 dark:hover:bg-white/[0.04]')
@@ -89,9 +89,6 @@ export function PlayerSetup({ count, initial, labels, onSubmit, submitLabel, ext
 
           {/* Input */}
           <div className="min-w-0 flex-1">
-            <div className="mb-0.5 text-[11px] font-medium text-slate-400 dark:text-slate-500">
-              {labels?.[index] ?? `${en ? 'Player' : 'لاعب'}${index + 1}`}
-            </div>
             <input
               className="w-full bg-transparent text-base font-semibold outline-none placeholder:text-slate-400 dark:placeholder:text-slate-600"
               value={names[index] ?? ''}
@@ -112,9 +109,9 @@ export function PlayerSetup({ count, initial, labels, onSubmit, submitLabel, ext
               setAvatarPickerFor(nameToEdit);
             }}
           >
-            <PlayerAvatar name={names[index]?.trim() || fallbackName(index)} size="lg" />
+            <PlayerAvatar name={names[index]?.trim() || fallbackName(index)} size="md" />
             <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
-              <Pencil className="h-5 w-5 text-white" />
+              <Pencil className="h-4 w-4 text-white" />
             </div>
           </button>
         </div>
@@ -162,9 +159,9 @@ export function PlayerSetup({ count, initial, labels, onSubmit, submitLabel, ext
       const team1 = teamGroups?.[0] ?? [0, 2];
       const team2 = teamGroups?.[1] ?? [1, 3];
       return (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* Team 1 */}
-          <div className="space-y-4">
+          <div className="space-y-2">
             <div className="flex items-center gap-3">
               <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent to-slate-200/80 dark:to-white/[0.06]" />
               <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 flex items-center gap-1.5 shrink-0">
@@ -180,7 +177,7 @@ export function PlayerSetup({ count, initial, labels, onSubmit, submitLabel, ext
           </div>
 
           {/* Team 2 */}
-          <div className="space-y-4">
+          <div className="space-y-2">
             <div className="flex items-center gap-3">
               <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent to-slate-200/80 dark:to-white/[0.06]" />
               <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 flex items-center gap-1.5 shrink-0">
@@ -200,7 +197,7 @@ export function PlayerSetup({ count, initial, labels, onSubmit, submitLabel, ext
 
     // Default: flat list
     return (
-      <div className="space-y-3">
+      <div className="space-y-2">
         {Array.from({ length: count }).map((_, i) => renderPlayerRow(i))}
       </div>
     );

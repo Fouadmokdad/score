@@ -52,13 +52,8 @@ const FAMILIES: GameFamily[] = [
   { id: 'trix', ar: 'تركس', en: 'Trix', image: 'games/cards/trix.jpg', modes: [SOLO('trix-solo'), PARTNERS('trix-partners')] },
   { id: 'complex', ar: 'كومبلكس', en: 'Complex', image: 'games/cards/complex.jpg', modes: [SOLO('complex-solo'), PARTNERS('complex-partners')] },
   { id: 'hand', ar: 'هند', en: 'Hand', image: 'games/cards/hand.jpg', modes: [SOLO('hand-solo'), PARTNERS('hand-partners')] },
-  {
-    id: 'tarneeb', ar: 'طرنيب', en: 'Tarneeb', image: 'games/cards/tarneeb.jpg',
-    modes: [
-      { kind: 'tarneeb', ar: 'عادي', en: 'Regular', hintAr: 'لـ 41 نقطة', hintEn: 'Up to 41', icon: <Gem className="h-5 w-5" /> },
-      { kind: 'tarneeb-400', ar: '400', en: '400', hintAr: 'طرنيب 400', hintEn: 'Tarneeb 400', icon: <Crown className="h-5 w-5" /> },
-    ],
-  },
+  { id: 'tarneeb', ar: 'طرنيب', en: 'Tarneeb', image: 'games/cards/tarneeb.jpg', modes: [{ kind: 'tarneeb', ar: 'طرنيب', en: 'Tarneeb', hintAr: '', hintEn: '', icon: <Gem className="h-5 w-5" /> }] },
+  { id: 'tarneeb-400', ar: '400', en: '400', image: 'games/cards/tarneeb400.jpg', modes: [{ kind: 'tarneeb-400', ar: '400', en: '400', hintAr: '', hintEn: '', icon: <Crown className="h-5 w-5" /> }] },
 ];
 
 export default function Home() {

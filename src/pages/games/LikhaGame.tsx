@@ -14,7 +14,7 @@ import {
   likhaTeamTotals,
   seriesWinsNeeded,
 } from '../../logic/likha';
-import { Plus, Undo2, Flag, CalendarDays, Trophy } from 'lucide-react';
+import { Plus, Undo2, Flag, Trophy } from 'lucide-react';
 import { copy, gameText } from '../../i18n';
 import { useSettings } from '../../store/settings';
 import { RoundSheet } from '../../components/RoundSheet';
@@ -129,11 +129,6 @@ export default function LikhaGame() {
     navigate('/');
   };
 
-  const matchDate = new Date(match.createdAt);
-  const dateStr = en
-    ? matchDate.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })
-    : matchDate.toLocaleDateString('ar-SY-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
-  const timeStr = matchDate.toLocaleTimeString(en ? 'en-US' : 'ar-SY-u-nu-latn', { hour: 'numeric', minute: '2-digit', hour12: true });
 
   return (
     <Layout back title={gameText[language].labels.likha} headerAction={<ShareButton targetId="score-table-capture" />}>
@@ -220,7 +215,6 @@ export default function LikhaGame() {
           <span>
             {teamMode ? (en ? 'Lower team total leads' : 'الأقل مجموعاً بالمقدمة') : en ? 'Winner: lowest score' : 'الفائز: الأقل نقاطاً'} · {en ? `Limit ${target}` : `الحد ${target}`}
           </span>
-          <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" />{dateStr}، {timeStr}</span>
         </div>
       </div>
 

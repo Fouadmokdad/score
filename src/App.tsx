@@ -18,12 +18,12 @@ import TarneebGame from './pages/games/TarneebGame';
 import { Onboarding } from './components/Onboarding';
 
 export default function App() {
-  const { theme, language, accentColor, soundEnabled } = useSettings();
+  const { theme, language, accentColor, soundEnabled, glass } = useSettings();
   const location = useLocation();
 
   useEffect(() => {
-    applyPreferences(theme, language, accentColor);
-  }, [theme, language, accentColor]);
+    applyPreferences(theme, language, accentColor, glass);
+  }, [theme, language, accentColor, glass]);
 
   useEffect(() => {
     setSoundEnabled(soundEnabled);

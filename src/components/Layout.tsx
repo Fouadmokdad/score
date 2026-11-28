@@ -15,6 +15,7 @@ import {
   Volume2,
   VolumeX,
   RefreshCw,
+  Sparkles,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -35,7 +36,7 @@ interface LayoutProps {
 const ACCENT_KEYS: AccentColor[] = ['emerald', 'blue', 'rose', 'violet', 'amber'];
 
 export function Layout({ children, title, back, headerAction }: LayoutProps) {
-  const { theme, language, accentColor, soundEnabled, toggleTheme, toggleLanguage, setAccentColor, toggleSound } = useSettings();
+  const { theme, language, accentColor, soundEnabled, glass, toggleTheme, toggleLanguage, setAccentColor, toggleSound, toggleGlass } = useSettings();
   const navigate = useNavigate();
   const location = useLocation();
   const t = copy[language];
@@ -46,8 +47,8 @@ export function Layout({ children, title, back, headerAction }: LayoutProps) {
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    applyPreferences(theme, language, accentColor);
-  }, [theme, language, accentColor]);
+    applyPreferences(theme, language, accentColor, glass);
+  }, [theme, language, accentColor, glass]);
 
   useEffect(() => {
     setShowHeaderMenu(false);
@@ -109,7 +110,7 @@ export function Layout({ children, title, back, headerAction }: LayoutProps) {
 
   return (
     <div className="app-shell min-h-full flex flex-col">
-      <header className="sticky top-0 z-40 border-b border-black/[0.04] bg-white/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl dark:border-white/5 dark:bg-[#171715]/95">
+      <header className="app-header sticky top-0 z-40 border-b border-black/[0.04] bg-white/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl dark:border-white/5 dark:bg-[#171715]/95">
         <div className="mx-auto grid max-w-5xl grid-cols-[5.5rem_minmax(0,1fr)_5.5rem] items-center gap-2 px-3 py-2.5 sm:px-4 sm:py-3">
           <div ref={menuRef} className="relative flex justify-start">
             <button
@@ -166,6 +167,23 @@ export function Layout({ children, title, back, headerAction }: LayoutProps) {
                     </div>
                   </div>
 
+                  {/* Glass look */}
+                  <button
+                    onClick={toggleGlass}
+                    className="mt-3 flex w-full items-center justify-between rounded-2xl px-2 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-black/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.05]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Sparkles className="h-4 w-4" style={{ color: 'var(--accent-swatch)' }} />
+                      {en ? 'Glass look' : 'شكل الزجاج'}
+                    </span>
+                    <span
+                      className={'relative h-6 w-11 rounded-full transition ' + (glass ? '' : 'bg-slate-300 dark:bg-white/15')}
+                      style={glass ? { background: 'var(--accent-swatch)' } : undefined}
+                    >
+                      <span className={'absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ' + (glass ? 'end-0.5' : 'start-0.5')} />
+                    </span>
+                  </button>
+
                 </div>
             )}
           </div>
@@ -208,7 +226,7 @@ export function Layout({ children, title, back, headerAction }: LayoutProps) {
         {children}
       </main>
 
-      <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-black/[0.04] bg-white/92 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-white/5 dark:bg-[#171715]/95">
+      <nav className="app-nav fixed bottom-0 left-0 right-0 z-40 border-t border-black/[0.04] bg-white/92 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-white/5 dark:bg-[#171715]/95">
         <div className="mx-auto flex max-w-5xl items-stretch justify-around">
           <NavItem to="/" active={isActive('/')} icon={<Home className="h-5 w-5" />} label={t.home} />
           <NavItem to="/history" active={isActive('/history')} icon={<History className="h-5 w-5" />} label={t.history} />

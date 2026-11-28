@@ -16,6 +16,8 @@ interface SettingsState {
   language: 'ar' | 'en';
   accentColor: AccentColor;
   soundEnabled: boolean;
+  glass: boolean;
+  toggleGlass: () => void;
   hasCompletedOnboarding: boolean;
   toggleTheme: () => void;
   toggleLanguage: () => void;
@@ -35,6 +37,8 @@ export const useSettings = create<SettingsState>()(
       language: 'ar',
       accentColor: 'emerald',
       soundEnabled: true,
+      glass: true,
+      toggleGlass: () => set({ glass: !get().glass }),
       hasCompletedOnboarding: false,
       toggleTheme: () => set({ theme: get().theme === 'dark' ? 'light' : 'dark' }),
       toggleLanguage: () => set({ language: get().language === 'ar' ? 'en' : 'ar' }),
@@ -56,8 +60,9 @@ export function applyTheme(theme: 'light' | 'dark') {
   else root.classList.remove('dark');
 }
 
-export function applyPreferences(theme: 'light' | 'dark', language: 'ar' | 'en', accentColor: AccentColor = 'emerald') {
+export function applyPreferences(theme: 'light' | 'dark', language: 'ar' | 'en', accentColor: AccentColor = 'emerald', glass = false) {
   applyTheme(theme);
+  document.documentElement.classList.toggle('glass', glass);
   
   // Clean up any potential leftover skin classes on html element
   const skins = ['classic', 'felt', 'paper', 'neon', 'oled'];

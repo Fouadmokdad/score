@@ -64,6 +64,33 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
   const matchOver = winnerIndex !== -1;
   const sv = sf.view(match, match.players, matchOver ? winnerIndex : undefined);
 
+  const pendingBid = variant === 'regular' ? (match.config?.pendingBid as { team: number; bid: number } | undefined) : undefined;
+  const confirmRegular = () => {
+    if (bidderTeam < 0) return setError(en ? 'Pick the bidding team' : 'اختار الفريق صاحب الطلب');
+    if (bidTricks < 7) return setError(en ? 'Pick the bid' : 'اختار الطلب');
+    setError('');
+    updateMatchConfig(match.id, { pendingBid: { team: bidderTeam, bid: bidTricks } });
+    setShowRoundForm(false);
+  };
+  const openRegularTricks = () => {
+    if (!pendingBid) return;
+    setBidderTeam(pendingBid.team);
+    setBidTricks(pendingBid.bid);
+    setWonTricks('');
+    setPhase('tricks');
+    setError('');
+    setShowRoundForm(true);
+  };
+  const editRegularBid = () => {
+    if (!pendingBid) return;
+    setBidderTeam(pendingBid.team);
+    setBidTricks(pendingBid.bid);
+    setWonTricks('');
+    setPhase('bids');
+    setError('');
+    setShowRoundForm(true);
+  };
+
   const pendingBids = variant === '400' ? (match.config?.pendingBids as number[] | undefined) : undefined;
 
   const openBids = (prefill?: number[]) => {
@@ -98,6 +125,7 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
     setWonTricks('');
     setBids(['', '', '', '']);
     setTricks(['', '', '', '']);
+    setPhase('bids');
     setError('');
     setShowRoundForm(true);
   };
@@ -117,6 +145,7 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
       deltas: r.deltas,
       meta: { contractLabel: r.contractLabel, bidderTeam, bidTricks, wonTricks: Number(wonTricks) || 0 },
     });
+    updateMatchConfig(match.id, { pendingBid: undefined });
     setWonTricks('');
     setShowRoundForm(false);
   };
@@ -197,13 +226,54 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
         </div>
       )}
 
-      {!matchOver && !showRoundForm && !pendingBids && (
+      {/* Regular: the hand being played, with the bid */}
+      {!matchOver && pendingBid && (
+        <div className="card mt-4 !p-3">
+          <div className="mb-2.5 flex items-center gap-2">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-500" />
+            </span>
+            <span className="text-sm font-black text-slate-800 dark:text-white">
+              {en ? `Round ${match.rounds.length + 1} · in play` : `الجولة ${match.rounds.length + 1} · عم تنلعب`}
+            </span>
+          </div>
+          <div className="flex items-center gap-3 rounded-2xl bg-black/[0.03] p-3 dark:bg-white/[0.04]">
+            <div className="flex -space-x-2 rtl:space-x-reverse">
+              {(avatarGroups[pendingBid.team] || []).map((n, k) => (
+                <div key={k} className="rounded-full ring-2 ring-white dark:ring-[#1b1a17]"><PlayerAvatar name={n} size="md" /></div>
+              ))}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-extrabold text-slate-800 dark:text-white">{match.players[pendingBid.team]}</div>
+              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{en ? 'Bidding team' : 'الفريق صاحب الطلب'}</div>
+            </div>
+            <div className="text-center">
+              <div className="text-3xl font-black leading-none text-amber-500 tabular-nums">{pendingBid.bid}</div>
+              <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400">{en ? 'bid' : 'طالبين'}</div>
+            </div>
+          </div>
+          <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
+            <button className="btn-primary py-3.5 text-base" onClick={openRegularTricks}>
+              <Hand className="h-4 w-4" /> {en ? 'Enter tricks' : 'خلصت؟ حطّ اللمّات'}
+            </button>
+            <button
+              className="flex items-center gap-1.5 rounded-2xl border border-black/[0.08] px-3.5 text-sm font-bold text-slate-500 dark:border-white/10 dark:text-slate-300"
+              onClick={editRegularBid}
+            >
+              <Pencil className="h-4 w-4" /> {en ? 'Bid' : 'الطلب'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!matchOver && !showRoundForm && !pendingBids && !pendingBid && (
         <button className="btn-primary mt-4 w-full py-4 text-lg" onClick={variant === '400' ? () => openBids() : openRoundForm}>
-          <Plus className="h-4 w-4" /> {variant === '400' ? (en ? 'New round · bids' : 'جولة جديدة · الطلبات') : en ? 'New round' : 'جولة جديدة'}
+          <Plus className="h-4 w-4" /> {en ? 'New round · bids' : 'جولة جديدة · الطلب'}
         </button>
       )}
 
-      <RoundSheet open={!matchOver && showRoundForm} onClose={() => { setShowRoundForm(false); setError(''); }} title={variant === '400' ? (phase === 'bids' ? (en ? 'Round bids' : 'طلبات الجولة') : en ? 'Tricks taken' : 'قدّيش أكل كل واحد؟') : en ? 'New Round' : 'جولة جديدة'} badge={(variant === '400' ? gameText[language].labels['tarneeb-400'] : gameText[language].labels.tarneeb)} accent="from-amber-500 via-orange-400 to-rose-500">
+      <RoundSheet open={!matchOver && showRoundForm} onClose={() => { setShowRoundForm(false); setError(''); }} title={phase === 'bids' ? (en ? 'Round bid' : variant === '400' ? 'طلبات الجولة' : 'طلب الجولة') : en ? 'Tricks taken' : variant === '400' ? 'قدّيش أكل كل واحد؟' : 'قدّيش أكلوا؟'} badge={(variant === '400' ? gameText[language].labels['tarneeb-400'] : gameText[language].labels.tarneeb)} accent="from-amber-500 via-orange-400 to-rose-500">
         <div>
           <div className="space-y-5 pb-1">
 
@@ -219,6 +289,7 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
                 setBidTricks={setBidTricks}
                 wonTricks={wonTricks}
                 setWonTricks={setWonTricks}
+                phase={phase}
               />
             ) : (
               <Tarneeb400RoundForm
@@ -244,10 +315,10 @@ export default function TarneebGame({ variant }: { variant: Variant }) {
               <button
                 type="button"
                 className="btn-primary w-full py-4 rounded-2xl text-[15px] font-black flex items-center justify-center gap-2"
-                onClick={variant === 'regular' ? submitRegular : phase === 'bids' ? confirmBids : submit400}
+                onClick={phase === 'bids' ? (variant === 'regular' ? confirmRegular : confirmBids) : variant === 'regular' ? submitRegular : submit400}
               >
                 <Plus className="h-5 w-5 stroke-[3]" />
-                {variant === '400' && phase === 'bids' ? (en ? 'Confirm bids · start playing' : 'تأكيد الطلبات · يلا العبوا') : en ? 'Save Round' : 'حفظ الجولة'}
+                {phase === 'bids' ? (en ? 'Confirm · start playing' : variant === '400' ? 'تأكيد الطلبات · يلا العبوا' : 'تأكيد الطلب · يلا العبوا') : en ? 'Save Round' : 'حفظ الجولة'}
               </button>
             </div>
           </div>
@@ -296,7 +367,9 @@ function RegularRoundForm({
   setBidTricks,
   wonTricks,
   setWonTricks,
+  phase,
 }: {
+  phase: 'bids' | 'tricks';
   en: boolean;
   teams: string[];
   avatarGroups: string[][];
@@ -314,6 +387,19 @@ function RegularRoundForm({
 
   return (
     <div className="space-y-4">
+      {phase === 'tricks' && bidderTeam >= 0 && (
+        <div className="flex items-center gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3">
+          <div className="flex -space-x-2 rtl:space-x-reverse">
+            {(avatarGroups[bidderTeam] || []).map((n, k) => (
+              <div key={k} className="rounded-full ring-2 ring-white dark:ring-[#1b1a17]"><PlayerAvatar name={n} size="sm" /></div>
+            ))}
+          </div>
+          <div className="min-w-0 flex-1 truncate text-sm font-extrabold text-slate-800 dark:text-white">{teams[bidderTeam]}</div>
+          <span className="shrink-0 rounded-full bg-amber-500 px-3 py-1 text-sm font-black text-white">{en ? `Bid ${bidTricks}` : `طالبين ${bidTricks}`}</span>
+        </div>
+      )}
+
+      {phase === 'bids' && (<>
       {/* Bidding team */}
       <div>
         <SectionLabel>{bidderWord}</SectionLabel>
@@ -354,7 +440,9 @@ function RegularRoundForm({
         </div>
         <ChipRow values={[7, 8, 9, 10, 11, 12, 13]} value={bidTricks} onPick={setBidTricks} tone="amber" />
       </div>
+      </>)}
 
+      {phase === 'tricks' && (<>
       {/* Tricks won */}
       <div className="rounded-2xl border border-slate-200/70 bg-white p-3 shadow-sm dark:border-white/[0.06] dark:bg-white/[0.03]">
         <div className="mb-2 flex items-center justify-between">
@@ -388,6 +476,7 @@ function RegularRoundForm({
           ))}
         </div>
       )}
+      </>)}
     </div>
   );
 }

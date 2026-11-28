@@ -434,3 +434,51 @@ html.glass .btn-primary:active { transform: scale(0.97); }
 /* Page change: content slides up a touch. Transform only, so the glass stays blurred and nothing goes dark. */
 @keyframes page-in { from { transform: translateY(6px); } to { transform: none; } }
 .page-enter main > * { animation: page-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* ================= Light + glass polish ================= */
+html.glass:not(.dark) body { background: #f2f4f8; }
+html.glass:not(.dark) body::before { opacity: 0.38; }
+
+/* Cards: frosted white with a crisp hairline and soft depth, so they separate from the page */
+html.glass:not(.dark) .card,
+html.glass:not(.dark) .score-card,
+html.glass:not(.dark) [class*="dark:bg-[#201f1b]"],
+html.glass:not(.dark) [class*="dark:bg-white/[0.03]"],
+html.glass:not(.dark) [class*="dark:bg-white/[0.02]"] {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.78)) !important;
+  border-color: rgba(15, 23, 42, 0.07) !important;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 10px 28px -6px rgba(15, 23, 42, 0.10) !important;
+}
+/* Rows and tiles inside a card: a quiet grey tint instead of white-on-white */
+html.glass:not(.dark) .card .card,
+html.glass:not(.dark) .card [class*="dark:bg-white/[0.03]"],
+html.glass:not(.dark) .card [class*="dark:bg-white/[0.02]"],
+html.glass:not(.dark) [class*="dark:bg-[#201f1b]"] [class*="dark:bg-white/[0.02]"] {
+  background: rgba(15, 23, 42, 0.028) !important;
+  border-color: rgba(15, 23, 42, 0.06) !important;
+  box-shadow: none !important;
+}
+html.glass:not(.dark) .input {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(15, 23, 42, 0.09);
+}
+
+/* Header and tab bar */
+html.glass:not(.dark) .app-header {
+  background: rgba(255, 255, 255, 0.72) !important;
+  border-color: rgba(15, 23, 42, 0.06) !important;
+}
+html.glass:not(.dark) .app-nav {
+  background: rgba(255, 255, 255, 0.82) !important;
+  border-color: rgba(15, 23, 42, 0.07) !important;
+  box-shadow: inset 0 1px 0 #fff, 0 12px 32px -6px rgba(15, 23, 42, 0.18);
+}
+
+/* Readable secondary text on light */
+html.glass:not(.dark) .text-slate-400 { color: rgb(100 116 139) !important; }
+
+/* Room for the floating tab bar so the last items are not hidden behind it */
+html.glass main { padding-bottom: calc(7.5rem + env(safe-area-inset-bottom)) !important; }

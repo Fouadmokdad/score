@@ -112,7 +112,20 @@ export const useMatches = create<MatchesState>()(
       },
       clearAll: () => set({ matches: [] }),
     }),
-    { name: 'score-matches' }
+    {
+      name: 'score-matches',
+      version: 1,
+      // v1: team names use "&" instead of "و"
+      migrate: (state: any) => {
+        if (state?.matches) {
+          state.matches = state.matches.map((m: any) => ({
+            ...m,
+            players: Array.isArray(m.players) ? m.players.map((p: string) => p.replace(/ و /g, ' & ')) : m.players,
+          }));
+        }
+        return state;
+      },
+    }
   )
 );
 

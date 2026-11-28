@@ -59,8 +59,8 @@ export default function ComplexGame({ variant = 'solo' }: { variant?: 'solo' | '
   const isPlayed = played[`${declarer}-${contract}`];
   const displayTotals = computeTotals(match);
   const teamLabels = [
-    `${match.players[0]} ${en ? '&' : 'و'} ${match.players[2]}`,
-    `${match.players[1]} ${en ? '&' : 'و'} ${match.players[3]}`,
+    `${match.players[0]} & ${match.players[2]}`,
+    `${match.players[1]} & ${match.players[3]}`,
   ];
   const teamAvatarGroups = [
     [match.players[0], match.players[2]],

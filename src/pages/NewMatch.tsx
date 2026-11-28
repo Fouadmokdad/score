@@ -181,7 +181,7 @@ export default function NewMatch() {
           let teams: number | undefined;
           if (isPartners) {
             // teams: [Team1, Team2] from positions [0,2] and [1,3]
-            players = [`${names[0]} ${language === 'ar' ? 'و' : '&'} ${names[2]}`, `${names[1]} ${language === 'ar' ? 'و' : '&'} ${names[3]}`];
+            players = [`${names[0]} & ${names[2]}`, `${names[1]} & ${names[3]}`];
             teams = 2;
           }
           const id = createMatch({

@@ -56,7 +56,7 @@ export default function LikhaGame() {
   const loserTeam = teamMode ? likhaLoserTeam(totals, target) : null;
   const winnerTeam: 0 | 1 | null = loserTeam === null ? null : ((1 - loserTeam) as 0 | 1);
   const teamLabel = (tm: number) => `${en ? 'Team' : 'الفريق'} ${tm === 0 ? 'A' : 'B'}`;
-  const teamNamesOf = (tm: number) => LIKHA_TEAM_GROUPS[tm].map((i) => match.players[i]).join(en ? ' & ' : ' و ');
+  const teamNamesOf = (tm: number) => LIKHA_TEAM_GROUPS[tm].map((i) => match.players[i]).join(' & ');
   const teamTotals = likhaTeamTotals(totals);
   const maxIdx = totals.indexOf(Math.max(...totals));
   const tally: [number, number] = [0, 0];

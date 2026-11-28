@@ -19,7 +19,7 @@ export function gameWinnerOf(m: Match): number | undefined {
 
 /** The sides that compete in a series (teams for team games, players otherwise). */
 export function seriesSides(first: Match, en: boolean): { labels: string[]; groups?: number[][] } {
-  const and = en ? ' & ' : ' و ';
+  const and = ' & ';
   if (first.kind === 'likha' && first.config?.likhaTeams) {
     return {
       labels: [en ? 'Team A' : 'الفريق A', en ? 'Team B' : 'الفريق B'],

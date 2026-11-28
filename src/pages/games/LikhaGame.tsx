@@ -5,7 +5,15 @@ import { ScoreTable } from '../../components/ScoreTable';
 import { PlayerAvatar } from '../../components/PlayerAvatar';
 import { ManualFinishMatch } from '../../components/ManualFinishMatch';
 import { useMatches, computeTotals } from '../../store/matches';
-import { calcLikhaRound, LIKHA_DEFAULT_TARGET, LIKHA_PER_HAND } from '../../logic/likha';
+import {
+  calcLikhaRound,
+  LIKHA_DEFAULT_TARGET,
+  LIKHA_PER_HAND,
+  LIKHA_TEAM_GROUPS,
+  likhaLoserTeam,
+  likhaTeamTotals,
+  seriesWinsNeeded,
+} from '../../logic/likha';
 import { Plus, Undo2, Flag, CalendarDays, Trophy } from 'lucide-react';
 import { copy, gameText } from '../../i18n';
 import { useSettings } from '../../store/settings';
@@ -16,7 +24,7 @@ import { ShareMatchCardModal } from '../../components/ShareMatchCardModal';
 export default function LikhaGame() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { getMatch, addRound, removeLastRound, finishMatch } = useMatches();
+  const { matches, getMatch, addRound, removeLastRound, finishMatch, createMatch, updateMatchConfig } = useMatches();
   const { language } = useSettings();
   const t = copy[language];
   const en = language === 'en';
@@ -41,6 +49,26 @@ export default function LikhaGame() {
   const totals = computeTotals(match);
   const reachedIdx = totals.findIndex((t) => t >= target);
   const matchOver = reachedIdx !== -1;
+
+  // ── Teams & best-of series ──
+  const teamMode = !!match.config.likhaTeams;
+  const series = match.config.series as { id: string; bestOf: number; game: number } | undefined;
+  const loserTeam = teamMode ? likhaLoserTeam(totals, target) : null;
+  const winnerTeam: 0 | 1 | null = loserTeam === null ? null : ((1 - loserTeam) as 0 | 1);
+  const teamLabel = (tm: number) => `${en ? 'Team' : 'الفريق'} ${tm === 0 ? 'A' : 'B'}`;
+  const teamNamesOf = (tm: number) => LIKHA_TEAM_GROUPS[tm].map((i) => match.players[i]).join(en ? ' & ' : ' و ');
+  const teamTotals = likhaTeamTotals(totals);
+  const maxIdx = totals.indexOf(Math.max(...totals));
+  const tally: [number, number] = [0, 0];
+  if (series) {
+    for (const m of matches) {
+      const w = m.config?.winnerTeam;
+      if (m.id !== match.id && m.config?.series?.id === series.id && (w === 0 || w === 1)) tally[w as 0 | 1] += 1;
+    }
+    if (winnerTeam !== null) tally[winnerTeam] += 1;
+  }
+  const winsNeeded = series ? seriesWinsNeeded(series.bestOf) : 0;
+  const seriesWinner: 0 | 1 | null = series ? (tally[0] >= winsNeeded ? 0 : tally[1] >= winsNeeded ? 1 : null) : null;
 
   const HEARTS_TOTAL = 13;
   const QUEEN_POINTS = 13;
@@ -77,6 +105,25 @@ export default function LikhaGame() {
   };
 
   const finish = () => {
+    if (teamMode && winnerTeam !== null) {
+      const group = LIKHA_TEAM_GROUPS[winnerTeam];
+      const best = group.reduce((a, b) => (totals[a] <= totals[b] ? a : b));
+      updateMatchConfig(match.id, { winnerTeam });
+      finishMatch(match.id, best);
+      if (series && seriesWinner === null) {
+        // Series goes on: next game with the same players and teams.
+        const { winnerTeam: _done, ...rest } = match.config;
+        const nextId = createMatch({
+          kind: 'likha',
+          players: match.players,
+          config: { ...rest, series: { ...series, game: series.game + 1 } },
+        });
+        navigate(`/match/${nextId}/likha`);
+        return;
+      }
+      navigate('/');
+      return;
+    }
     const min = Math.min(...totals);
     finishMatch(match.id, totals.indexOf(min));
     navigate('/');
@@ -91,11 +138,26 @@ export default function LikhaGame() {
   return (
     <Layout back title={gameText[language].labels.likha} headerAction={<ShareButton targetId="score-table-capture" />}>
       <div id="score-table-capture" className="bg-[#f8fafc] dark:bg-[#1b1a17] -mx-1 px-1 pb-2">
+      {/* Series banner */}
+      {series && (
+        <div className="mb-3 flex items-center justify-between rounded-2xl border border-black/[0.05] bg-white/80 px-4 py-2.5 dark:border-white/[0.06] dark:bg-white/[0.03]">
+          <div className="text-xs font-extrabold text-slate-500 dark:text-slate-400">
+            {en ? `Game ${series.game} · Best of ${series.bestOf}` : `اللعبة ${series.game} · أفضل ${series.bestOf}`}
+          </div>
+          <div dir="ltr" className="flex items-center gap-2 text-lg font-black tabular-nums">
+            <span className="text-[rgb(var(--accent))] dark:text-[rgb(var(--accent-dark))]">A {tally[0]}</span>
+            <span className="text-slate-300 dark:text-slate-600">–</span>
+            <span className="text-amber-500">{tally[1]} B</span>
+          </div>
+        </div>
+      )}
+
       {/* Hero card — players, totals, progress toward the limit */}
       <div className="card mb-3 !p-4">
-        <div className="grid grid-cols-4 gap-2">
-          {match.players.map((p, i) => {
-            const isBest = totals[i] === Math.min(...totals) && match.rounds.length > 0;
+        {(() => {
+          const renderPlayer = (i: number) => {
+            const p = match.players[i];
+            const isBest = !teamMode && totals[i] === Math.min(...totals) && match.rounds.length > 0;
             const ratio = Math.min(1, totals[i] / target);
             const left = Math.max(0, target - totals[i]);
             const danger = ratio >= 0.9;
@@ -126,18 +188,45 @@ export default function LikhaGame() {
                 </span>
               </div>
             );
-          })}
-        </div>
+          };
+          if (!teamMode) {
+            return <div className="grid grid-cols-4 gap-2">{match.players.map((_, i) => renderPlayer(i))}</div>;
+          }
+          return (
+            <div className="grid grid-cols-2 gap-3">
+              {LIKHA_TEAM_GROUPS.map((group, tm) => {
+                const lead = teamTotals[tm] === Math.min(...teamTotals) && match.rounds.length > 0;
+                return (
+                  <div
+                    key={tm}
+                    className={'rounded-2xl border p-2.5 ' + (lead ? 'border-[rgb(var(--accent))]/50 bg-[rgba(var(--accent),0.06)]' : 'border-slate-200/70 bg-slate-50/60 dark:border-white/[0.06] dark:bg-white/[0.02]')}
+                  >
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">{teamLabel(tm)}</span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-900/90 px-2 py-0.5 text-xs font-black tabular-nums text-white dark:bg-white/90 dark:text-slate-900">
+                        {lead && <Trophy className="h-3 w-3 text-amber-400" />}
+                        {teamTotals[tm]}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">{group.map((i) => renderPlayer(i))}</div>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
 
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5 text-[11px] font-semibold text-slate-400 dark:border-white/[0.06] dark:text-slate-500">
-          <span>{en ? 'Winner: lowest score' : 'الفائز: الأقل نقاطاً'} · {en ? `Limit ${target}` : `الحد ${target}`}</span>
+          <span>
+            {teamMode ? (en ? 'Lower team total leads' : 'الأقل مجموعاً بالمقدمة') : en ? 'Winner: lowest score' : 'الفائز: الأقل نقاطاً'} · {en ? `Limit ${target}` : `الحد ${target}`}
+          </span>
           <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" />{dateStr}، {timeStr}</span>
         </div>
       </div>
 
       <ScoreTable match={match} lowerIsBetter editTotalRequired={LIKHA_PER_HAND} />
       </div>
-      {!matchOver && <ManualFinishMatch match={match} lowerIsBetter />}
+      {!matchOver && !series && <ManualFinishMatch match={match} lowerIsBetter />}
 
       {!matchOver && !showRoundForm && (
         <>
@@ -262,7 +351,44 @@ export default function LikhaGame() {
         </div>
       </RoundSheet>
 
-      {matchOver && (
+      {matchOver && teamMode && winnerTeam !== null && (
+        <div className="mt-4 space-y-2">
+          <div className="card text-center">
+            <div className="text-xs font-bold text-slate-500 dark:text-slate-400">
+              {seriesWinner !== null ? (en ? 'Series winner' : 'فاز بالبارتي') : en ? 'Game winner' : 'فاز باللعبة'}
+            </div>
+            <div className="mt-1 text-2xl font-black text-[rgb(var(--accent))] dark:text-[rgb(var(--accent-dark))]">{teamLabel(winnerTeam)}</div>
+            <div className="text-sm font-bold text-slate-600 dark:text-slate-300">{teamNamesOf(winnerTeam)}</div>
+            <div className="mt-2 text-xs font-normal text-slate-500">
+              {en
+                ? `${match.players[maxIdx]} reached ${totals[maxIdx]} points, so ${teamLabel(1 - winnerTeam)} lost the game`
+                : `${match.players[maxIdx]} وصل ${totals[maxIdx]} نقطة، فخسر ${teamLabel(1 - winnerTeam)} اللعبة`}
+            </div>
+            {series && (
+              <div dir="ltr" className="mt-2 text-lg font-black tabular-nums">A {tally[0]} – {tally[1]} B</div>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <button className="btn-primary flex-1" onClick={finish}>
+              <Flag className="h-4 w-4" />{' '}
+              {series && seriesWinner === null
+                ? en ? 'Next game' : 'اللعبة التالية'
+                : series
+                  ? en ? 'Finish series' : 'إنهاء البارتي'
+                  : en ? 'Finish match' : 'إنهاء المباراة'}
+            </button>
+            <button
+              className="border-2 border-amber-500/30 bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 dark:text-amber-400 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl text-sm font-bold transition-all"
+              onClick={() => setShowShareCard(true)}
+            >
+              <Trophy className="h-4 w-4 text-amber-500" />
+              <span>{en ? 'Share Victory' : 'بطاقة الفوز'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {matchOver && !teamMode && (
         <div className="mt-4 space-y-2">
           <div className="card text-center font-bold text-[rgb(var(--accent))]">
             {en ? 'Winner' : 'الفائز'}: {match.players[totals.indexOf(Math.min(...totals))]} (

@@ -37,3 +37,20 @@ export function calcLikhaRound(input: LikhaRoundInput): LikhaCalcOk | LikhaCalcE
 
   return { ok: true, deltas: scores, contractLabel: 'جولة' };
 }
+
+// ── Teams & best-of series ──────────────────────────────────────────────────
+/** Team mode: players 0,1 are Team A and players 2,3 are Team B (each keeps their own score). */
+export const LIKHA_TEAM_GROUPS: number[][] = [[0, 1], [2, 3]];
+export const likhaTeamOf = (playerIndex: number): 0 | 1 => (playerIndex < 2 ? 0 : 1);
+export const likhaTeamTotals = (totals: number[]): [number, number] => [
+  (totals[0] || 0) + (totals[1] || 0),
+  (totals[2] || 0) + (totals[3] || 0),
+];
+/** The player who reaches the limit loses the game for his whole team. */
+export function likhaLoserTeam(totals: number[], target: number): 0 | 1 | null {
+  const max = Math.max(...totals);
+  if (max < target) return null;
+  return likhaTeamOf(totals.indexOf(max));
+}
+/** Best of 3 needs 2 game wins, best of 5 needs 3. */
+export const seriesWinsNeeded = (bestOf: number) => Math.ceil(bestOf / 2);

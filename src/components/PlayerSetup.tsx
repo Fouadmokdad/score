@@ -13,9 +13,12 @@ interface Props {
   onSubmit: (names: string[]) => void;
   submitLabel?: string;
   extra?: React.ReactNode;
+  /** Seat indexes of each team (default: partners layout 0,2 vs 1,3) */
+  teamGroups?: number[][];
+  teamNames?: [string, string];
 }
 
-export function PlayerSetup({ count, initial, labels, onSubmit, submitLabel, extra }: Props) {
+export function PlayerSetup({ count, initial, labels, onSubmit, submitLabel, extra, teamGroups, teamNames }: Props) {
   const { language } = useSettings();
   const t = copy[language];
   const en = language === 'en';
@@ -48,7 +51,7 @@ export function PlayerSetup({ count, initial, labels, onSubmit, submitLabel, ext
   };
 
   /** Check if we're in partners mode (4 players with team labels) */
-  const isPartners = labels && count === 4;
+  const isPartners = (labels || teamGroups) && count === 4;
 
   /** Group players by team for partners mode */
   const renderPlayerRow = (index: number) => {
@@ -156,8 +159,8 @@ export function PlayerSetup({ count, initial, labels, onSubmit, submitLabel, ext
   const renderPlayers = () => {
     if (isPartners) {
       // Partners layout: Team 1 (indices 0, 2) and Team 2 (indices 1, 3)
-      const team1 = [0, 2];
-      const team2 = [1, 3];
+      const team1 = teamGroups?.[0] ?? [0, 2];
+      const team2 = teamGroups?.[1] ?? [1, 3];
       return (
         <div className="space-y-6">
           {/* Team 1 */}
@@ -169,7 +172,7 @@ export function PlayerSetup({ count, initial, labels, onSubmit, submitLabel, ext
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[rgb(var(--accent))] opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-[rgb(var(--accent))]"></span>
                 </span>
-                {en ? 'Team 1' : 'الفريق الأول'}
+                {teamNames?.[0] ?? (en ? 'Team 1' : 'الفريق الأول')}
               </h3>
               <div className="h-[1px] flex-1 bg-gradient-to-l from-transparent to-slate-200/80 dark:to-white/[0.06]" />
             </div>
@@ -185,7 +188,7 @@ export function PlayerSetup({ count, initial, labels, onSubmit, submitLabel, ext
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[rgb(var(--accent))] opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-[rgb(var(--accent))]"></span>
                 </span>
-                {en ? 'Team 2' : 'الفريق الثاني'}
+                {teamNames?.[1] ?? (en ? 'Team 2' : 'الفريق الثاني')}
               </h3>
               <div className="h-[1px] flex-1 bg-gradient-to-l from-transparent to-slate-200/80 dark:to-white/[0.06]" />
             </div>

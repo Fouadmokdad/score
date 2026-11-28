@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { copy, gameText } from '../i18n';
 import { useSettings } from '../store/settings';
 import { TARNEEB_DEFAULT_TARGET, TARNEEB_TARGETS } from '../logic/tarneeb';
+import { LIKHA_TEAM_GROUPS } from '../logic/likha';
 
 const COUNT: Record<GameKind, number> = {
   likha: 4,
@@ -37,6 +38,8 @@ export default function NewMatch() {
   const [target, setTarget] = useState(101);
   const [tarneebTarget, setTarneebTarget] = useState<number>(TARNEEB_DEFAULT_TARGET);
   const [handSoloPlayers, setHandSoloPlayers] = useState(2);
+  const [likhaTeams, setLikhaTeams] = useState(true);
+  const [bestOf, setBestOf] = useState(0);
 
   if (!kind || !(kind in COUNT)) {
     return (
@@ -49,6 +52,8 @@ export default function NewMatch() {
   return (
     <Layout back title={`${t.newMatch} • ${gameText[language].labels[kind]}`}>
       <PlayerSetup
+        teamGroups={isLikha && likhaTeams ? LIKHA_TEAM_GROUPS : undefined}
+        teamNames={isLikha && likhaTeams ? (language === 'ar' ? ['الفريق A', 'الفريق B'] : ['Team A', 'Team B']) : undefined}
         count={isHandSolo ? handSoloPlayers : COUNT[kind]}
         labels={
           isPartners || isFourSeatPartnership
@@ -59,14 +64,67 @@ export default function NewMatch() {
         }
         extra={
           isLikha ? (
-            <div>
-              <label className="label">{t.target}</label>
-              <input
-                type="number"
-                className="input"
-                value={target}
-                onChange={(e) => setTarget(Number(e.target.value))}
-              />
+            <div className="space-y-4">
+              <div>
+                <label className="label">{t.target}</label>
+                <input
+                  type="number"
+                  className="input"
+                  value={target}
+                  onChange={(e) => setTarget(Number(e.target.value))}
+                />
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={likhaTeams}
+                onClick={() => {
+                  setLikhaTeams((v) => !v);
+                  setBestOf(0);
+                }}
+                className="flex w-full items-center justify-between rounded-2xl border border-black/[0.06] bg-white/80 px-4 py-3 text-start dark:border-white/[0.06] dark:bg-white/[0.02]"
+              >
+                <span>
+                  <span className="block text-sm font-extrabold">{language === 'ar' ? 'لعب فرق (2 ضد 2)' : 'Teams (2 vs 2)'}</span>
+                  <span className="block text-xs text-slate-500 dark:text-slate-400">
+                    {language === 'ar' ? 'اللاعب يلي يوصل للحد بيخسّر فريقو' : 'The player who hits the limit loses for his team'}
+                  </span>
+                </span>
+                <span className={'relative h-7 w-12 shrink-0 rounded-full transition ' + (likhaTeams ? 'bg-[rgb(var(--accent))]' : 'bg-slate-300 dark:bg-white/15')}>
+                  <span className={'absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ' + (likhaTeams ? 'start-6' : 'start-1')} />
+                </span>
+              </button>
+
+              {likhaTeams && (
+                <div>
+                  <label className="label">{language === 'ar' ? 'عدد الألعاب (بارتي)' : 'Series (best of)'}</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[0, 3, 5].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        className={
+                          'rounded-xl border px-3 py-2.5 text-sm font-bold ' +
+                          (bestOf === n
+                            ? 'border-[rgb(var(--accent))] bg-[rgb(var(--accent))] text-white'
+                            : 'border-black/[0.08] dark:border-slate-700')
+                        }
+                        onClick={() => setBestOf(n)}
+                      >
+                        {n === 0 ? (language === 'ar' ? 'لعبة وحدة' : 'Single game') : language === 'ar' ? `${n} ألعاب` : `Best of ${n}`}
+                      </button>
+                    ))}
+                  </div>
+                  {bestOf > 0 && (
+                    <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                      {language === 'ar'
+                        ? `أول فريق بيربح ${Math.ceil(bestOf / 2)} ألعاب بياخد البارتي`
+                        : `First team to win ${Math.ceil(bestOf / 2)} games takes the series`}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           ) : isTarneeb ? (
             <div>
@@ -125,7 +183,14 @@ export default function NewMatch() {
             players,
             teams,
             config: isLikha
-              ? { target, originalNames: names }
+              ? {
+                  target,
+                  originalNames: names,
+                  ...(likhaTeams ? { likhaTeams: true } : {}),
+                  ...(likhaTeams && bestOf > 0
+                    ? { series: { id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36), bestOf, game: 1 } }
+                    : {}),
+                }
               : isTarneeb
                 ? { target: tarneebTarget, originalNames: names }
               : isHandSolo

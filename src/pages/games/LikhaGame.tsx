@@ -327,6 +327,26 @@ export default function LikhaGame() {
                     10♦
                   </button>
                 </div>
+                {/* Quick hearts picker 1–13 */}
+                <div dir="ltr" className="mt-2 grid grid-cols-7 gap-1">
+                  {Array.from({ length: 13 }, (_, k) => k + 1).map((n) => {
+                    const active = hearts[i] === n;
+                    const blocked = !active && n > hearts[i] + heartsLeft;
+                    return (
+                      <button
+                        key={n}
+                        type="button"
+                        disabled={blocked}
+                        onClick={() => setHearts((cur) => cur.map((h, k) => (k === i ? (active ? 0 : n) : h)))}
+                        className={'h-9 rounded-lg text-sm font-black tabular-nums transition active:scale-90 ' +
+                          (active ? 'bg-red-500 text-white shadow-sm' : 'bg-slate-100 text-slate-600 dark:bg-white/[0.06] dark:text-slate-300') +
+                          (blocked ? ' opacity-25' : '')}
+                      >
+                        {n}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             );
           })}

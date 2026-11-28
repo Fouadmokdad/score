@@ -4,14 +4,12 @@ import { motion } from 'framer-motion';
 import { Layout } from '../components/Layout';
 import { type GameKind } from '../types';
 import { useMatches, computeTotals } from '../store/matches';
-import { Spade, Users, Layers, Crown, Heart, Trash2, Sparkles, Plus, ChevronLeft, Gem } from 'lucide-react';
+import { Spade, Users, Layers, Crown, Heart, Trash2, ChevronLeft, Gem, Play, History as HistoryIcon, Trophy } from 'lucide-react';
 import { copy, gameText } from '../i18n';
 import { useSettings } from '../store/settings';
 import { PlayerAvatar } from '../components/PlayerAvatar';
-import { countHandWins } from '../logic/hand';
+import { gameWinnerOf, seriesSides } from '../logic/series';
 import { useConfirm } from '../components/ConfirmDialog';
-import { BottomSheet } from '../components/BottomSheet';
-import { EmptyState } from '../components/EmptyState';
 import { CountUp } from '../components/CountUp';
 
 const ICONS: Record<GameKind, React.ReactNode> = {
@@ -69,7 +67,7 @@ function GameArt({ game, label }: { game: GameKind; label: string }) {
       src={image}
       alt=""
       aria-label={label}
-      className="h-full w-full object-contain p-1"
+      className="h-full w-full object-cover"
       onError={() => setFailed(true)}
     />
   );
@@ -83,7 +81,9 @@ export default function Home() {
   const t = copy[language];
   const en = language === 'en';
   const ongoing = matches.filter((m) => !m.finished).slice(0, 5);
-  
+  const recent = matches.filter((m) => m.finished).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 3);
+  const finishedCount = matches.filter((m) => m.finished).length;
+
   useEffect(() => {
     if (ongoing.length === 1 && !sessionStorage.getItem('auto_resumed')) {
       sessionStorage.setItem('auto_resumed', 'true');
@@ -92,172 +92,95 @@ export default function Home() {
     }
   }, [ongoing, navigate]);
 
-  const [showPicker, setShowPicker] = useState(false);
+  const fmtDate = (ts: number) =>
+    new Date(ts).toLocaleDateString(en ? 'en-US' : 'ar-SY-u-nu-latn', { day: 'numeric', month: 'short' });
+
+  const sectionTitle = (text: string, action?: React.ReactNode) => (
+    <div className="mb-2.5 flex items-center justify-between px-1">
+      <h2 className="text-[13px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">{text}</h2>
+      {action}
+    </div>
+  );
 
   return (
     <Layout title={t.appName}>
-      <section className="hero-card mb-5 overflow-hidden rounded-3xl p-4 text-white shadow-sm sm:mb-6 sm:p-5 relative">
-        {/* Floating card suit decorations */}
-        <div className="absolute -right-4 -top-4 text-[80px] font-black text-white/[0.04] pointer-events-none select-none rotate-12">♠</div>
-        <div className="absolute -left-2 -bottom-3 text-[60px] font-black text-white/[0.04] pointer-events-none select-none -rotate-12">♥</div>
-        <div className="absolute right-12 bottom-1 text-[40px] font-black text-white/[0.04] pointer-events-none select-none rotate-6">♦</div>
-
-        <div className="relative flex items-start justify-between gap-4">
-          <div>
-            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur">
-              <Sparkles className="h-3 w-3" /> {t.appName}
-            </div>
-            <h2 className="text-xl font-black tracking-tight sm:text-2xl">{t.professionalTitle}</h2>
-            <p className="mt-1 max-w-md text-xs leading-relaxed text-white/80">{t.professionalSubtitle}</p>
-          </div>
-          <div className="flex shrink-0 flex-col items-center justify-center rounded-2xl bg-white/10 px-4 py-3 text-center backdrop-blur border border-white/10 shadow-inner">
-            <div className="text-2xl font-black leading-none"><CountUp value={matches.length} /></div>
-            <div className="mt-1 text-[9px] font-bold uppercase tracking-wider text-white/70">{t.matches}</div>
+      {/* Compact hero with live numbers */}
+      <section className="hero-card relative mb-5 overflow-hidden rounded-3xl p-4 text-white shadow-sm">
+        <div className="pointer-events-none absolute -right-3 -top-5 rotate-12 select-none text-[84px] font-black text-white/[0.05]">♠</div>
+        <div className="pointer-events-none absolute -bottom-4 left-1 -rotate-12 select-none text-[64px] font-black text-white/[0.05]">♥</div>
+        <div className="relative">
+          <h2 className="text-lg font-black tracking-tight">{t.professionalTitle}</h2>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {[
+              { label: en ? 'Matches' : 'المباريات', value: matches.length },
+              { label: en ? 'Live' : 'جارية', value: ongoing.length },
+              { label: en ? 'Finished' : 'منتهية', value: finishedCount },
+            ].map((x) => (
+              <div key={x.label} className="rounded-2xl border border-white/10 bg-white/10 px-2 py-2 text-center backdrop-blur">
+                <div dir="ltr" className="text-xl font-black leading-none"><CountUp value={x.value} /></div>
+                <div className="mt-1 text-[10px] font-bold text-white/75">{x.label}</div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {ongoing.length > 0 ? (
-        <section className="mb-24">
-          <h2 className="mb-3 text-lg font-bold">{t.ongoingMatches}</h2>
-          <div className="space-y-4">
+      {/* Continue playing */}
+      {ongoing.length > 0 && (
+        <section className="mb-6">
+          {sectionTitle(t.ongoingMatches)}
+          <div className="space-y-2.5">
             {ongoing.map((m) => {
               const totals = computeTotals(m);
-              const matchDate = new Date(m.createdAt);
-              const dateStr = language === 'en'
-                ? matchDate.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })
-                : matchDate.toLocaleDateString('ar-SY-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
-
+              const names: string[] = m.config?.originalNames?.length ? m.config.originalNames.slice(0, 4) : m.players.flatMap((p) => p.split(/ و | & /)).slice(0, 4);
+              const series = m.config?.series as { game: number; bestOf: number } | undefined;
               return (
                 <Link
                   key={m.id}
                   to={`/match/${m.id}/${m.kind}`}
-                  className={`group relative block overflow-hidden rounded-3xl border border-black/5 dark:border-white/5 bg-white/95 dark:bg-[#1a1915] p-4 shadow-sm transition-all hover:-translate-y-1 hover:shadow-lg`}
+                  className="group relative flex overflow-hidden rounded-2xl border border-black/[0.05] bg-white/95 shadow-sm transition active:scale-[0.99] dark:border-white/[0.06] dark:bg-[#1a1915]"
                 >
-                  {/* Top row: Game Pill and Date */}
-                  <div className="mb-4 flex items-center justify-between">
-                    <span className={'rounded-full px-4 py-1.5 text-xs font-bold text-white bg-gradient-to-br shadow-md ' + GRADIENTS[m.kind]}>
-                      {gameText[language].labels[m.kind]}
-                    </span>
-                    <span className="text-[10px] font-semibold text-slate-400">{dateStr}</span>
-                  </div>
-                  
-                  {/* Scores and Players */}
-                  {totals.length === 2 && (m.kind.includes('partners') || m.kind === 'tarneeb') ? (() => {
-                    // Team layout (Partners)
-                    let t1p1, t1p2, t2p1, t2p2;
-                    if (m.config?.originalNames && m.config.originalNames.length >= 4) {
-                      t1p1 = m.config.originalNames[0];
-                      t2p1 = m.config.originalNames[1];
-                      t1p2 = m.config.originalNames[2];
-                      t2p2 = m.config.originalNames[3];
-                    } else {
-                      const s1 = m.players[0]?.split(/ و | & /) || [];
-                      const s2 = m.players[1]?.split(/ و | & /) || [];
-                      t1p1 = s1[0] || 'P1';
-                      t1p2 = s1[1] || 'P2';
-                      t2p1 = s2[0] || 'P3';
-                      t2p2 = s2[1] || 'P4';
-                    }
-
-                    // Adjusted diff: each win counts as -100 from effective score
-                    const isHand = m.kind === 'hand-partners' || m.kind === 'hand-solo';
-                    const wins = isHand ? countHandWins(m.rounds, m.players.length) : [0, 0];
-                    const effective0 = totals[0] - wins[0] * 100;
-                    const effective1 = totals[1] - wins[1] * 100;
-                    const scoreDiff = Math.abs(effective0 - effective1);
-                    return (
-                      <div className="relative flex items-center justify-between px-1">
-                        {/* Team 1 */}
-                        <div className="flex flex-1 flex-col items-center gap-2">
-                          <div className="flex items-center justify-center -space-x-2 space-x-reverse">
-                            <div className="z-10 rounded-full ring-2 ring-white dark:ring-[#1a1915]">
-                              <PlayerAvatar name={t1p1} size="sm" />
-                            </div>
-                            <div className="z-0 rounded-full ring-2 ring-white dark:ring-[#1a1915]">
-                              <PlayerAvatar name={t1p2} size="sm" />
-                            </div>
-                          </div>
-                          <div className="text-[10px] font-black text-slate-500 dark:text-slate-400 truncate w-full text-center max-w-[85px]">
-                            {m.players[0]}
-                          </div>
-                          <div className={`mt-0.5 px-3 py-1.5 rounded-2xl text-lg font-black leading-none shadow-sm transition-all border ${
-                            totals[0] < 0 
-                              ? 'bg-red-500/10 text-red-500 border-red-500/20 dark:bg-red-500/20' 
-                              : 'bg-white/80 text-slate-800 border-black/[0.04] dark:bg-white/[0.03] dark:text-white dark:border-white/[0.05]'
-                          }`}>
-                            <CountUp value={totals[0]} />
-                          </div>
-                        </div>
-                        
-                        {/* Divider + Score Diff */}
-                        <div className="relative mx-3 flex flex-col items-center">
-                          <div className="h-20 w-[1px] bg-black/5 dark:bg-white/10" />
-                          {m.rounds.length > 0 && (
-                            <div
-                              className={
-                                'absolute top-1/2 -translate-y-1/2 flex flex-col items-center justify-center rounded-full border px-2.5 py-1.5 shadow-md backdrop-blur-md min-w-[2.25rem] transition-all ' +
-                                (scoreDiff >= 200
-                                  ? 'border-red-500/30 bg-red-500/95 text-white'
-                                  : scoreDiff >= 100
-                                    ? 'border-amber-500/30 bg-amber-500/95 text-white'
-                                    : 'border-slate-200/60 bg-white/95 text-slate-600 dark:border-white/10 dark:bg-[#1a1915]/95 dark:text-slate-300')
-                              }
-                            >
-                              <span className="text-[7px] font-black uppercase tracking-wider leading-none opacity-85">{language === 'en' ? 'DIFF' : 'فرق'}</span>
-                              <span className="text-[11px] font-black leading-tight mt-0.5">{scoreDiff}</span>
-                            </div>
-                          )}
-                        </div>
-                        
-                        {/* Team 2 */}
-                        <div className="flex flex-1 flex-col items-center gap-2">
-                          <div className="flex items-center justify-center -space-x-2 space-x-reverse">
-                            <div className="z-10 rounded-full ring-2 ring-white dark:ring-[#1a1915]">
-                              <PlayerAvatar name={t2p1} size="sm" />
-                            </div>
-                            <div className="z-0 rounded-full ring-2 ring-white dark:ring-[#1a1915]">
-                              <PlayerAvatar name={t2p2} size="sm" />
-                            </div>
-                          </div>
-                          <div className="text-[10px] font-black text-slate-500 dark:text-slate-400 truncate w-full text-center max-w-[85px]">
-                            {m.players[1]}
-                          </div>
-                          <div className={`mt-0.5 px-3 py-1.5 rounded-2xl text-lg font-black leading-none shadow-sm transition-all border ${
-                            totals[1] < 0 
-                              ? 'bg-red-500/10 text-red-500 border-red-500/20 dark:bg-red-500/20' 
-                              : 'bg-white/80 text-slate-800 border-black/[0.04] dark:bg-white/[0.03] dark:text-white dark:border-white/[0.05]'
-                          }`}>
-                            <CountUp value={totals[1]} />
-                          </div>
-                        </div>
+                  <div className={'w-1.5 shrink-0 bg-gradient-to-b ' + GRADIENTS[m.kind]} />
+                  <div className="min-w-0 flex-1 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className={'shrink-0 rounded-full bg-gradient-to-br px-3 py-1 text-[11px] font-black text-white ' + GRADIENTS[m.kind]}>
+                          {gameText[language].labels[m.kind]}
+                        </span>
+                        {series && (
+                          <span className="truncate text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                            {en ? `Game ${series.game} · Bo${series.bestOf}` : `لعبة ${series.game} · أفضل ${series.bestOf}`}
+                          </span>
+                        )}
                       </div>
-                    );
-                  })() : (
-                    // Individual layout (Solo, Likha, etc)
-                    <div className="flex items-center justify-between gap-2 px-1">
-                      {totals.map((tot, idx) => (
-                        <div key={idx} className="flex flex-1 flex-col items-center gap-2">
-                          <PlayerAvatar name={m.players[idx]} size="sm" />
-                          <div className="text-[10px] font-black text-slate-500 dark:text-slate-400 truncate w-full text-center max-w-[70px]">
-                            {m.players[idx]}
-                          </div>
-                          <div className={`mt-0.5 px-2.5 py-1.5 rounded-2xl text-sm font-black leading-none shadow-sm transition-all border ${
-                            tot < 0 
-                              ? 'bg-red-500/10 text-red-500 border-red-500/20 dark:bg-red-500/20' 
-                              : 'bg-white/80 text-slate-800 border-black/[0.04] dark:bg-white/[0.03] dark:text-white dark:border-white/[0.05]'
-                          }`}>
-                            <CountUp value={tot} />
-                          </div>
-                        </div>
-                      ))}
+                      <span className="shrink-0 text-[10px] font-semibold text-slate-400">{fmtDate(m.createdAt)}</span>
                     </div>
-                  )}
 
-                  {/* Bottom: Round count & Arrow */}
-                  <div className="mt-4 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <ChevronLeft className="h-5 w-5 text-slate-400 transition-colors group-hover:text-slate-800 dark:text-slate-500 dark:group-hover:text-white" />
+                    <div className="mt-2.5 flex items-center justify-between gap-2">
+                      <div className="flex -space-x-2 rtl:space-x-reverse">
+                        {names.map((n, i) => (
+                          <div key={`${n}-${i}`} className="rounded-full ring-2 ring-white dark:ring-[#1a1915]">
+                            <PlayerAvatar name={n} size="sm" />
+                          </div>
+                        ))}
+                      </div>
+                      <div dir="ltr" className="flex min-w-0 items-center gap-1.5">
+                        {totals.slice(0, 4).map((tot, i) => (
+                          <span
+                            key={i}
+                            className={'rounded-lg px-2 py-1 text-xs font-black tabular-nums ' + (tot < 0 ? 'bg-red-500/10 text-red-500' : 'bg-slate-100 text-slate-700 dark:bg-white/[0.06] dark:text-slate-200')}
+                          >
+                            {tot}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-2.5 flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1 text-xs font-black text-[rgb(var(--accent))] dark:text-[rgb(var(--accent-dark))]">
+                        <Play className="h-3.5 w-3.5 fill-current" /> {en ? 'Continue' : 'تابع اللعب'}
+                        <span className="font-semibold text-slate-400">· {en ? 'Round' : 'جولة'} {m.rounds.length + 1}</span>
+                      </span>
                       <button
                         onClick={async (e) => {
                           e.preventDefault();
@@ -273,78 +196,89 @@ export default function Home() {
                           });
                           if (ok) deleteMatch(m.id);
                         }}
-                        className="flex h-8 w-8 items-center justify-center rounded-full bg-red-500/10 text-red-500 transition-all hover:bg-red-500 hover:text-white"
+                        className="flex h-8 w-8 items-center justify-center rounded-full bg-red-500/10 text-red-500 transition hover:bg-red-500 hover:text-white"
                         aria-label="Delete"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
-                    <span className="text-xs font-medium text-slate-500">{language === 'en' ? 'Rounds: ' : 'جولة: '}{m.rounds.length}</span>
                   </div>
                 </Link>
               );
             })}
           </div>
         </section>
-      ) : (
-        <EmptyState
-          icon={Layers}
-          title={language === 'en' ? 'No ongoing games' : 'لا توجد مباريات جارية'}
-          description={language === 'en' ? 'Start a new match and it will stay here until it is finished.' : 'ابدأ مباراة جديدة وستبقى هنا حتى تنتهي.'}
-          action={{ label: language === 'en' ? 'New Game' : 'لعبة جديدة', onClick: () => setShowPicker(true) }}
-        />
       )}
 
-      {/* Floating Action Button */}
-      <div className="fixed bottom-24 left-1/2 z-40 -translate-x-1/2">
-        <motion.button
-          onClick={() => setShowPicker(true)}
-          className="btn-primary flex items-center gap-2 rounded-full px-8 py-4 text-lg font-bold shadow-xl shadow-[rgba(var(--accent),0.3)] transition-transform hover:scale-105 active:scale-95"
-          whileHover={{ scale: 1.06 }}
-          whileTap={{ scale: 0.94 }}
-          animate={{ scale: showPicker ? 0.92 : 1 }}
-          transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-        >
-          <Plus className="h-5 w-5" /> {language === 'en' ? 'New Game' : 'لعبة جديدة'}
-        </motion.button>
-      </div>
-
-      <BottomSheet
-        open={showPicker}
-        onClose={() => setShowPicker(false)}
-        title={language === 'en' ? 'Choose your game' : 'اختر لعبتك'}
-      >
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {GAMES.map((g) => (
-            <button
+      {/* New game — always one tap away */}
+      <section className="mb-6">
+        {sectionTitle(en ? 'Start a new game' : 'ابدأ لعبة جديدة')}
+        <div className="grid grid-cols-2 gap-2.5">
+          {GAMES.map((g, i) => (
+            <motion.button
               key={g}
+              type="button"
               onClick={() => navigate(`/new/${g}`)}
-              className="group relative flex w-full flex-col items-stretch overflow-hidden rounded-[1.5rem] border border-black/[0.04] dark:border-white/[0.08] bg-white/95 shadow-md shadow-black/[0.03] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/[0.06] active:scale-[0.96] dark:bg-[#1c1b18]"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.03, duration: 0.25 }}
+              whileTap={{ scale: 0.96 }}
+              className={'relative flex h-[92px] flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br p-3 text-start text-white shadow-md ' + GRADIENTS[g]}
             >
-              {/* Image / Icon Panel */}
-              <div className={'relative flex h-24 w-full shrink-0 items-center justify-center overflow-hidden bg-gradient-to-br text-white ' + GRADIENTS[g]}>
-                {/* Shimmer overlay */}
-                <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/10 to-white/0 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                {/* Inner glow bottom */}
-                <div className="absolute bottom-0 inset-x-0 h-8 bg-gradient-to-t from-black/20 to-transparent" />
-                <div className="relative z-10 drop-shadow-lg scale-110 group-hover:scale-125 transition-transform duration-300">
-                  <GameArt game={g} label={gameText[language].labels[g]} />
-                </div>
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-white/10" />
+              <div className="relative flex h-[52px] w-[52px] items-center justify-center self-end overflow-hidden rounded-xl bg-white/15 shadow-lg ring-1 ring-white/30">
+                <GameArt game={g} label={gameText[language].labels[g]} />
               </div>
-
-              {/* Label */}
-              <div className="flex items-center justify-center px-2 py-3">
-                <span className="text-center text-[13px] font-black leading-tight text-slate-800 dark:text-slate-100">
-                  {gameText[language].labels[g]}
-                </span>
-              </div>
-
-              {/* Bottom accent line matching gradient */}
-              <div className={'absolute bottom-0 inset-x-0 h-[2.5px] bg-gradient-to-r opacity-0 group-hover:opacity-100 transition-opacity duration-300 ' + GRADIENTS[g]} />
-            </button>
+              <span className="relative -mt-7 max-w-[70%] text-[15px] font-black leading-tight drop-shadow">{gameText[language].labels[g]}</span>
+            </motion.button>
           ))}
         </div>
-      </BottomSheet>
+      </section>
+
+      {/* Recently finished */}
+      {recent.length > 0 && (
+        <section className="mb-6">
+          {sectionTitle(
+            en ? 'Recently finished' : 'انتهت مؤخراً',
+            <Link to="/history" className="inline-flex items-center gap-0.5 text-xs font-bold text-[rgb(var(--accent))] dark:text-[rgb(var(--accent-dark))]">
+              {en ? 'All' : 'الكل'} <ChevronLeft className="h-3.5 w-3.5" />
+            </Link>,
+          )}
+          <div className="overflow-hidden rounded-2xl border border-black/[0.05] bg-white/95 shadow-sm dark:border-white/[0.06] dark:bg-[#1a1915]">
+            {recent.map((m, i) => {
+              const w = gameWinnerOf(m);
+              const winnerName = w !== undefined ? seriesSides(m, en).labels[w] : undefined;
+              return (
+                <Link
+                  key={m.id}
+                  to={`/match/${m.id}/${m.kind}`}
+                  className={'flex items-center justify-between gap-3 px-3.5 py-3 transition active:bg-black/[0.03] dark:active:bg-white/[0.04] ' + (i > 0 ? 'border-t border-black/[0.05] dark:border-white/[0.06]' : '')}
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className={'h-8 w-1.5 shrink-0 rounded-full bg-gradient-to-b ' + GRADIENTS[m.kind]} />
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-extrabold text-slate-800 dark:text-slate-100">{gameText[language].labels[m.kind]}</div>
+                      <div className="text-[11px] font-semibold text-slate-400">{fmtDate(m.updatedAt)} · {m.rounds.length} {en ? 'rounds' : 'جولات'}</div>
+                    </div>
+                  </div>
+                  {winnerName && (
+                    <span className="inline-flex max-w-[45%] shrink-0 items-center gap-1 truncate rounded-full bg-amber-500/10 px-2.5 py-1 text-[11px] font-black text-amber-600 dark:text-amber-400">
+                      <Trophy className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{winnerName}</span>
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {matches.length === 0 && (
+        <p className="mb-6 px-2 text-center text-xs font-medium text-slate-400">
+          <HistoryIcon className="mb-1 inline h-4 w-4" /> {en ? 'Pick a game above — your matches will appear here.' : 'اختر لعبة من فوق، ومبارياتك رح تظهر هون.'}
+        </p>
+      )}
     </Layout>
   );
 }
